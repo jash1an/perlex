@@ -924,8 +924,8 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     slide_over_insp_ = true;
     const float insp_w = std::min(total_w - 16.0f, 190.0f * ui_scale_);
 #else
-    slide_over_insp_ = (total_w < 460.0f);
-    const float insp_w = slide_over_insp_ ? std::min(total_w - 16.0f, 180.0f * ui_scale_) : (148.0f * ui_scale_);
+    slide_over_insp_ = false;
+    const float insp_w = 148.0f * ui_scale_;
 #endif
     const float grid_w = slide_over_insp_ ? total_w : (total_w - split_anim_ * (insp_w + 6.0f));
     panel_bounds_ = {left_x, top_y, total_w, total_h};
