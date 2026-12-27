@@ -670,6 +670,10 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
         for (int si = 0; si < static_cast<int>(m.settings.size()); ++si) {
             auto& s = m.settings[si];
             if (cy + 16.0f >= sy_p + 22.0f && cy <= max_cy) {
+                if (focus_setting_idx_ == si) {
+                    gfx_rounded_rect(sx_p + 4.0f, cy - 1.0f, sw - 8.0f, 16.0f, 3.0f, pal::accent.with_alpha(32));
+                    gfx_rect(sx_p + 4.0f, cy + 1.0f, 2.0f, 12.0f, pal::accent);
+                }
                 gfx_text(sx_p + 8.0f, cy + 3.0f, gfx_truncate(s.name, sw - 88.0f, 7.5f, mf), 7.5f, pal::text_muted, ui::Align::Left, mf);
                 if (s.kind == SettingKind::Bool) {
                     Rect sr{sx_p + sw - 34.0f, cy + 1.0f, 24.0f, 12.0f};
@@ -978,6 +982,10 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         const float gap = narrow_grid ? 4.0f : 3.5f;
         const float card_w = (list_w - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
         const float card_h = narrow_grid ? 28.0f : 24.5f;
+        last_grid_cols_ = cols;
+        last_list_h_ = list_h;
+        last_grid_order_.clear();
+        last_card_spans_.clear();
         auto rows_for = [&](size_t n) -> int { return n == 0 ? 0 : static_cast<int>((n + cols - 1) / cols); };
         const float pinned_hdr_h = pinned_items.empty() ? 0.0f : 14.0f;
         const float pinned_h = pinned_items.empty() ? 0.0f : (pinned_hdr_h + rows_for(pinned_items.size()) * (card_h + gap) + 4.0f);
@@ -988,18 +996,22 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         const float vis_scroll = std::clamp(scroll_y_, -18.0f, grid_max_scroll_ + 18.0f);
 
         gfx_clip(left_x + 2.0f, list_y, grid_w - 4.0f, list_h);
-        auto draw_card = [&](int idx, float cx, float cy) {
+        auto draw_card = [&](int idx, int order_idx, float cx, float cy) {
             if (cy + card_h < list_y || cy > list_y + list_h)
                 return;
             const auto& m = modules_[idx];
             Rect cr{cx, cy, card_w, card_h};
             bool hover = cr.contains(last_mx_, last_my_);
+            bool focused = (focus_card_idx_ == order_idx && !insp_open_);
             bool sel = (idx == (insp_open_ ? selected_module_ : closing_module_));
             bool blocked = (m.compat == Compat::No);
 
-            Rgba border_col = (m.enabled && !blocked) ? pal::accent : (sel ? theme_cfg_.palette.border_active : (hover ? pal::text_faint : pal::border_subtle));
+            Rgba border_col = focused ? pal::accent
+                              : ((m.enabled && !blocked) ? pal::accent
+                              : (sel ? theme_cfg_.palette.border_active
+                              : (hover ? pal::text_faint : pal::border_subtle)));
             Rgba fill_col = hover ? pal::bg_card_hover : pal::bg_card;
-            render_themed_box(cx, cy, card_w, card_h, 7.0f, 1.0f, border_col, fill_col, (m.enabled && !blocked));
+            render_themed_box(cx, cy, card_w, card_h, 7.0f, focused ? 1.5f : 1.0f, border_col, fill_col, (m.enabled && !blocked) || focused);
 
             Rgba led_col = blocked ? pal::text_faint : (m.enabled ? pal::accent : pal::bg_lift);
             gfx_rounded_rect(cx + 5.0f, cy + 5.5f, 4.0f, 4.0f, 2.0f, led_col);
@@ -1052,12 +1064,16 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         };
 
         float cur_y = list_y - vis_scroll;
+        int order_i = 0;
         if (!pinned_items.empty()) {
             if (cur_y + 12.0f >= list_y && cur_y <= list_y + list_h)
                 gfx_text(list_x + 2.0f, cur_y + 1.0f, "PINNED", 8.5f, pal::accent, ui::Align::Left, mf);
             cur_y += pinned_hdr_h;
             for (size_t k = 0; k < pinned_items.size(); ++k) {
-                draw_card(pinned_items[k],
+                float ry_rel = (cur_y - list_y + vis_scroll) + static_cast<float>(k / cols) * (card_h + gap);
+                last_grid_order_.push_back(pinned_items[k]);
+                last_card_spans_.push_back({ry_rel, ry_rel + card_h});
+                draw_card(pinned_items[k], order_i++,
                           list_x + static_cast<float>(k % cols) * (card_w + gap),
                           cur_y + static_cast<float>(k / cols) * (card_h + gap));
             }
@@ -1069,7 +1085,10 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
             cur_y += main_hdr_h;
         }
         for (size_t k = 0; k < main_items.size(); ++k) {
-            draw_card(main_items[k],
+            float ry_rel = (cur_y - list_y + vis_scroll) + static_cast<float>(k / cols) * (card_h + gap);
+            last_grid_order_.push_back(main_items[k]);
+            last_card_spans_.push_back({ry_rel, ry_rel + card_h});
+            draw_card(main_items[k], order_i++,
                       list_x + static_cast<float>(k % cols) * (card_w + gap),
                       cur_y + static_cast<float>(k / cols) * (card_h + gap));
         }
@@ -1162,6 +1181,11 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
 
         for (size_t i = 0; i < m.settings.size(); ++i) {
             const auto& s = m.settings[i];
+            if (focus_setting_idx_ == static_cast<int>(i) && insp_open_) {
+                float row_h = (s.kind == SettingKind::Text) ? 28.0f : (s.kind == SettingKind::Float ? 26.0f : 16.0f);
+                gfx_rounded_rect(dx + 5.0f, sy - 2.0f, insp_w - 10.0f, row_h, 3.0f, pal::accent.with_alpha(30));
+                gfx_rect(dx + 5.0f, sy, 2.0f, row_h - 4.0f, pal::accent);
+            }
             if (s.kind == SettingKind::Bool) {
                 gfx_text(dx + 10.0f, sy + 2.0f, s.name, 9.5f, pal::text_primary);
                 Rect br{dx + insp_w - 34.0f, sy, 24.0f, 13.0f};

@@ -1222,15 +1222,155 @@ perlin::Flow PerlexPlugin::onKeyRaw(const abi::EventKeyRaw& e) {
         save_config();
     }
     if (e.key == 263 || e.key == 37 || e.key == 262 || e.key == 39) { // Left / Right
-        std::string* active = active_text_buf();
-        if (active) {
+        if (std::string* active = active_text_buf()) {
             bool left = (e.key == 263 || e.key == 37);
             text_cursor_ = std::min(text_cursor_, active->size());
             if (left && text_cursor_ > 0) --text_cursor_;
             else if (!left && text_cursor_ < active->size()) ++text_cursor_;
             if (!e.shift) text_sel_start_ = text_cursor_;
+            return perlin::Flow::cancel;
         }
-        return perlin::Flow::cancel;
+    }
+    const bool nav_allowed = !import_font_open_ && !search_focused_ && !import_font_input_focused_ &&
+                             editing_hex_slot_ < 0 && editing_setting_mod_ < 0 &&
+                             editing_slider_mod_ < 0 && !ctx_menu_open_ && open_choice_mod_ == -1;
+    if (nav_allowed) {
+        const bool is_left  = (e.key == 263 || e.key == 37);
+        const bool is_right = (e.key == 262 || e.key == 39);
+        const bool is_up    = (e.key == 265 || e.key == 38);
+        const bool is_down  = (e.key == 264 || e.key == 40);
+        const bool is_ok    = (e.key == 257 || e.key == 335 || e.key == 13 || e.key == 32);
+        const bool is_tab   = (e.key == 258 || e.key == 9);
+        const bool is_s     = (e.key == 'S' || e.key == 's');
+        const bool is_f     = (e.key == 'F' || e.key == 'f');
+        const bool is_prev_tab = (e.key == 'Q' || e.key == 'q' || e.key == '[');
+        const bool is_next_tab = (e.key == 'E' || e.key == 'e' || e.key == ']');
+        const bool is_dec   = (e.key == '-' || e.key == '[');
+        const bool is_inc   = (e.key == '=' || e.key == ']' || e.key == '+');
+
+        // 1. Inspector navigation (Cards inspector & Sculpt inline popup)
+        if (insp_open_ && selected_module_ >= 0 && selected_module_ < static_cast<int>(modules_.size())) {
+            auto& m = modules_[selected_module_];
+            const int n = static_cast<int>(m.settings.size());
+            if (is_up || is_down) {
+                if (n > 0) {
+                    if (focus_setting_idx_ < 0) focus_setting_idx_ = 0;
+                    else focus_setting_idx_ = std::clamp(focus_setting_idx_ + (is_down ? 1 : -1), 0, n - 1);
+                    const float row_top = static_cast<float>(focus_setting_idx_) * 20.0f;
+                    target_insp_scroll_ = std::clamp(std::max(0.0f, row_top - 40.0f), 0.0f, std::max(0.0f, insp_max_scroll_));
+                }
+                return perlin::Flow::cancel;
+            }
+            if (focus_setting_idx_ >= 0 && focus_setting_idx_ < n) {
+                auto& s = m.settings[focus_setting_idx_];
+                if (is_ok) {
+                    if (s.kind == SettingKind::Bool) {
+                        s.bval = !s.bval;
+                        save_config();
+                    } else if (s.kind == SettingKind::Choice && !s.choices.empty()) {
+                        s.choice_idx = (s.choice_idx + 1) % static_cast<int>(s.choices.size());
+                        save_config();
+                    }
+                    return perlin::Flow::cancel;
+                }
+                if (is_left || is_right) {
+                    if (s.kind == SettingKind::Float) {
+                        float step = std::max(0.001f, (s.fmax - s.fmin) * 0.05f);
+                        s.fval = std::clamp(s.fval + (is_right ? step : -step), s.fmin, s.fmax);
+                        if (s.name == "Scale" && m.hud.is_hud) m.hud.scale = s.fval;
+                        save_config();
+                    } else if (s.kind == SettingKind::Choice && !s.choices.empty()) {
+                        int sz = static_cast<int>(s.choices.size());
+                        s.choice_idx = (s.choice_idx + (is_right ? 1 : sz - 1)) % sz;
+                        save_config();
+                    } else if (s.kind == SettingKind::Bool) {
+                        s.bval = is_right;
+                        save_config();
+                    }
+                    return perlin::Flow::cancel;
+                }
+            }
+        }
+        // 2. Sculpt HUD widget nudging & scaling
+        else if (page_ == Page::Sculpt) {
+            int mi = (selected_hud_ >= 0 && selected_hud_ < static_cast<int>(modules_.size())) ? selected_hud_ : selected_module_;
+            if (mi >= 0 && mi < static_cast<int>(modules_.size()) && modules_[mi].hud.is_hud) {
+                auto& m = modules_[mi];
+                const float nudge = (e.ctrl || ctrl_down_) ? 1.0f : 4.0f;
+                if (is_left || is_right || is_up || is_down) {
+                    m.hud.x = std::clamp(m.hud.x + (is_right ? nudge : (is_left ? -nudge : 0.0f)),
+                                         0.0f, std::max(0.0f, last_gw_ - 12.0f));
+                    m.hud.y = std::clamp(m.hud.y + (is_down ? nudge : (is_up ? -nudge : 0.0f)),
+                                         0.0f, std::max(0.0f, last_gh_ - 12.0f));
+                    save_config();
+                    return perlin::Flow::cancel;
+                }
+                if (is_dec || is_inc) {
+                    m.hud.scale = std::clamp(m.hud.scale + (is_inc ? 0.05f : -0.05f), 0.5f, 2.5f);
+                    for (auto& s : m.settings) {
+                        if (s.name == "Scale") s.fval = m.hud.scale;
+                    }
+                    save_config();
+                    return perlin::Flow::cancel;
+                }
+            }
+        }
+        // 3. Cards grid focus navigation
+        else if (page_ == Page::Cards) {
+            if (is_prev_tab || is_next_tab) {
+                filter_cat_ = (filter_cat_ == Category::All) ? Category::Theme : Category::All;
+                target_scroll_y_ = 0.0f;
+                focus_card_idx_ = 0;
+                return perlin::Flow::cancel;
+            }
+            const int count = static_cast<int>(last_grid_order_.size());
+            if (count > 0 && (is_left || is_right || is_up || is_down)) {
+                const int cols = std::max(1, last_grid_cols_);
+                if (focus_card_idx_ < 0 || focus_card_idx_ >= count) {
+                    focus_card_idx_ = 0;
+                } else if (is_left) {
+                    focus_card_idx_ = std::max(0, focus_card_idx_ - 1);
+                } else if (is_right) {
+                    focus_card_idx_ = std::min(count - 1, focus_card_idx_ + 1);
+                } else if (is_up) {
+                    focus_card_idx_ = std::max(0, focus_card_idx_ - cols);
+                } else if (is_down) {
+                    focus_card_idx_ = std::min(count - 1, focus_card_idx_ + cols);
+                }
+                if (focus_card_idx_ < static_cast<int>(last_card_spans_.size())) {
+                    const auto [y0, y1] = last_card_spans_[focus_card_idx_];
+                    if (y0 < target_scroll_y_)
+                        target_scroll_y_ = std::clamp(y0 - 4.0f, 0.0f, grid_max_scroll_);
+                    else if (y1 > target_scroll_y_ + last_list_h_)
+                        target_scroll_y_ = std::clamp(y1 - last_list_h_ + 4.0f, 0.0f, grid_max_scroll_);
+                }
+                return perlin::Flow::cancel;
+            }
+            if (focus_card_idx_ >= 0 && focus_card_idx_ < count) {
+                int mod_idx = last_grid_order_[focus_card_idx_];
+                if (mod_idx >= 0 && mod_idx < static_cast<int>(modules_.size())) {
+                    if (is_ok) {
+                        modules_[mod_idx].enabled = !modules_[mod_idx].enabled;
+                        save_config();
+                        return perlin::Flow::cancel;
+                    }
+                    if (is_f) {
+                        modules_[mod_idx].favorite = !modules_[mod_idx].favorite;
+                        modules_[mod_idx].star_pop = 1.0f;
+                        save_config();
+                        return perlin::Flow::cancel;
+                    }
+                    if (is_tab || is_s) {
+                        selected_module_ = mod_idx;
+                        closing_module_ = mod_idx;
+                        insp_open_ = true;
+                        focus_setting_idx_ = modules_[mod_idx].settings.empty() ? -1 : 0;
+                        target_insp_scroll_ = 0.0f;
+                        return perlin::Flow::cancel;
+                    }
+                }
+            }
+        }
     }
     if ((e.ctrl || ctrl_down_) && (e.key == 'A' || e.key == 'a' || e.key == 'C' || e.key == 'c' || e.key == 'V' || e.key == 'v')) {
         if (std::string* active = active_text_buf()) {
@@ -1266,8 +1406,14 @@ void PerlexPlugin::onMouseMove(const abi::EventMouseMove& e) {
     float sc = (last_gw_ > 1.0f && disp && disp->width > 0)
                    ? (static_cast<float>(disp->width) / last_gw_)
                    : static_cast<float>(std::max(1, gui_scale_));
-    last_mx_ = e.x / sc;
-    last_my_ = e.y / sc;
+    float nx = e.x / sc;
+    float ny = e.y / sc;
+    if (std::hypot(nx - last_mx_, ny - last_my_) > 1.5f) {
+        focus_card_idx_ = -1;
+        focus_setting_idx_ = -1;
+    }
+    last_mx_ = nx;
+    last_my_ = ny;
     const float dy = last_my_ - drag_start_y_;
     const float dx = last_mx_ - drag_start_x_;
     if (mouse_down_ && std::hypot(dx, dy) > 3.0f)

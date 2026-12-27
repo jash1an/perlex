@@ -379,6 +379,12 @@ private:
     float touch_scroll_start_val_ = 0.0f;
     int pending_card_toggle_ = -1;
     bool slide_over_insp_ = false;
+    int focus_card_idx_ = -1;
+    int focus_setting_idx_ = -1;
+    int last_grid_cols_ = 4;
+    float last_list_h_ = 160.0f;
+    std::vector<int> last_grid_order_;
+    std::vector<std::pair<float, float>> last_card_spans_;
     int resize_corner_ = -1;
     float resize_anchor_x_ = 0.0f;
     float resize_anchor_y_ = 0.0f;
