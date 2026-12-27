@@ -3,7 +3,7 @@
   "name": "Perlex",
   "description": "Perlex Client: HUD, visuals, input and server tools, with a tactile Studio Console menu. Press P to open it.",
   "author": "Perlex contributors",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "icon": "assets/logos/perlex_logo_512.png",
   "website": "https://github.com/jash1an/perlex",
   "target": ["client"],

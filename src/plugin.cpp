@@ -171,14 +171,28 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         escape_consumed_ = false;
         (void)hooks::open_custom_screen("Perlex");
     }
-    if (frame.dt > 0.0001f) {
-        ++fps_accum_frames_;
+    ++fps_accum_frames_;
+    if (auto clk = perlin::api::clock()) {
+        static int64_t last_fps_ms = 0;
+        if (last_fps_ms == 0) {
+            last_fps_ms = *clk;
+            fps_accum_frames_ = 0;
+        } else if (*clk - last_fps_ms >= 500) {
+            const double elapsed_s = static_cast<double>(*clk - last_fps_ms) / 1000.0;
+            if (elapsed_s > 0.05)
+                fps_ = static_cast<float>(static_cast<double>(fps_accum_frames_) / elapsed_s);
+            fps_accum_frames_ = 0;
+            last_fps_ms = *clk;
+        }
+    } else if (frame.dt > 0.0001f) {
         fps_accum_dt_ += frame.dt;
         if (fps_accum_dt_ >= 0.5) {
             fps_ = static_cast<float>(static_cast<double>(fps_accum_frames_) / fps_accum_dt_);
             fps_accum_frames_ = 0;
             fps_accum_dt_ = 0.0;
         }
+    }
+    if (frame.dt > 0.0001f) {
         float ms = frame.dt * 1000.0f;
         frametime_ms_ = ms;
         int win = std::clamp(static_cast<int>(setting_float("fps", "Moving Average", 16.0f)), 0, 120);
