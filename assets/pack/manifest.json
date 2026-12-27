@@ -1,0 +1,18 @@
+{
+  "format_version": 2,
+  "header": {
+    "description": "Perlex UI icons and logos",
+    "name": "Perlex Assets",
+    "uuid": "7b9a4f30-2c41-4c9e-9b11-8a2e6c0d1e20",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 16, 0]
+  },
+  "modules": [
+    {
+      "description": "Perlex textures",
+      "type": "resources",
+      "uuid": "7b9a4f30-2c41-4c9e-9b11-8a2e6c0d1e21",
+      "version": [1, 0, 0]
+    }
+  ]
+}

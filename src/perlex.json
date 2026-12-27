@@ -1,0 +1,22 @@
+{
+  "id": "perlex",
+  "name": "Perlex",
+  "description": "Perlex Client: HUD, visuals, input and server tools, with a tactile Studio Console menu. Press P to open it.",
+  "author": "Perlex contributors",
+  "version": "0.1.0",
+  "website": "https://github.com/jash1an",
+  "target": ["client"],
+  "api_revision": 15,
+  "permissions": [
+    "hud",
+    "ui",
+    "input",
+    "control",
+    "camera",
+    "world_read",
+    "entities",
+    "storage",
+    "chat",
+    "files"
+  ]
+}

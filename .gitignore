@@ -1,0 +1,14 @@
+# Build outputs
+build/
+*.wasm
+*.perlinmod
+*.obj
+*.o
+*.d
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+*~
+compile_commands.json
