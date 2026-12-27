@@ -466,18 +466,27 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
         bool hov = wr.contains(last_mx_, last_my_);
 
         if (theme_cfg_.behavior.resize_corners) {
+#ifdef PERLEX_ANDROID
+            const float hr_sz = 14.0f;
+            const float hr_off = 7.0f;
+            const float vis_sz = 6.5f;
+#else
             const float hr_sz = 7.0f;
+            const float hr_off = 3.5f;
+            const float vis_sz = 4.0f;
+#endif
             const Rect corners[4] = {
-                {wr.x - 3.5f,          wr.y - 3.5f,          hr_sz, hr_sz},
-                {wr.x + wr.w - 3.5f,   wr.y - 3.5f,          hr_sz, hr_sz},
-                {wr.x + wr.w - 3.5f,   wr.y + wr.h - 3.5f,   hr_sz, hr_sz},
-                {wr.x - 3.5f,          wr.y + wr.h - 3.5f,   hr_sz, hr_sz},
+                {wr.x - hr_off,          wr.y - hr_off,          hr_sz, hr_sz},
+                {wr.x + wr.w - hr_off,   wr.y - hr_off,          hr_sz, hr_sz},
+                {wr.x + wr.w - hr_off,   wr.y + wr.h - hr_off,   hr_sz, hr_sz},
+                {wr.x - hr_off,          wr.y + wr.h - hr_off,   hr_sz, hr_sz},
             };
+            const float vis_off = (hr_sz - vis_sz) * 0.5f;
             for (int c = 0; c < 4; ++c) {
                 hit_regions_.push_back({HitKind::SculptCornerResize, i, c, corners[c]});
                 if (sel || hov || corners[c].contains(last_mx_, last_my_)) {
                     bool chov = corners[c].contains(last_mx_, last_my_);
-                    gfx_rounded_box(corners[c].x + 1.5f, corners[c].y + 1.5f, 4.0f, 4.0f, 1.0f, 1.0f,
+                    gfx_rounded_box(corners[c].x + vis_off, corners[c].y + vis_off, vis_sz, vis_sz, 1.0f, 1.0f,
                                     pal::accent, chov ? pal::accent : pal::bg_obsidian);
                 }
             }
@@ -615,27 +624,49 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
         gfx_icon(sx_p + 8.0f, sy_p + 7.0f, 11.0f, 11.0f, m.icon, pal::accent);
         gfx_text(sx_p + 23.0f, sy_p + 8.0f, gfx_truncate(m.name, sw - 84.0f, 8.5f, mf), 8.5f, pal::text_primary, ui::Align::Left, mf);
 
+#ifdef PERLEX_ANDROID
+        Rect tog_r{sx_p + sw - 70.0f, sy_p + 5.0f, 26.0f, 14.0f};
+        Rect rst_m{sx_p + sw - 40.0f, sy_p + 5.0f, 16.0f, 14.0f};
+        Rect cls_m{sx_p + sw - 21.0f, sy_p + 5.0f, 16.0f, 14.0f};
+#else
         Rect tog_r{sx_p + sw - 58.0f, sy_p + 6.0f, 24.0f, 12.0f};
         Rect rst_m{sx_p + sw - 31.0f, sy_p + 6.0f, 12.0f, 12.0f};
         Rect cls_m{sx_p + sw - 17.0f, sy_p + 6.0f, 12.0f, 12.0f};
+#endif
         hit_regions_.push_back({HitKind::ModuleToggle, selected_module_, 0, tog_r});
         hit_regions_.push_back({HitKind::SettingsReset, selected_module_, 0, rst_m});
         hit_regions_.push_back({HitKind::SculptCloseInline, 0, 0, cls_m});
 
-        gfx_rounded_box(tog_r.x, tog_r.y, tog_r.w, tog_r.h, 6.0f, 1.0f, pal::border_subtle,
+        gfx_rounded_box(tog_r.x, tog_r.y, tog_r.w, tog_r.h, tog_r.h * 0.5f, 1.0f, pal::border_subtle,
                         m.enabled ? theme_cfg_.palette.toggle_on : theme_cfg_.palette.toggle_off);
-        gfx_rounded_rect(m.enabled ? (tog_r.x + 13.0f) : (tog_r.x + 2.0f), tog_r.y + 2.0f, 8.0f, 8.0f, 4.0f,
+        const float k_sz = tog_r.h - 4.0f;
+        gfx_rounded_rect(m.enabled ? (tog_r.x + tog_r.w - k_sz - 2.0f) : (tog_r.x + 2.0f), tog_r.y + 2.0f, k_sz, k_sz, k_sz * 0.5f,
                          m.enabled ? theme_cfg_.palette.toggle_on_dot : pal::text_muted);
         gfx_rounded_box(rst_m.x, rst_m.y, rst_m.w, rst_m.h, 3.0f, 1.0f, pal::border_subtle, pal::bg_card);
-        gfx_text(rst_m.x + 6.0f, rst_m.y + 2.0f, "R", 7.0f, pal::text_muted, ui::Align::Center, mf);
+        gfx_text(rst_m.x + rst_m.w * 0.5f, rst_m.y + (rst_m.h - 7.0f) * 0.5f - 0.5f, "R", 7.0f, pal::text_muted, ui::Align::Center, mf);
         gfx_rounded_box(cls_m.x, cls_m.y, cls_m.w, cls_m.h, 3.0f, 1.0f, pal::border_subtle, pal::bg_card);
-        gfx_icon(cls_m.x + 2.0f, cls_m.y + 2.0f, 8.0f, 8.0f, "close", pal::text_muted);
+        gfx_icon(cls_m.x + (cls_m.w - 8.0f) * 0.5f, cls_m.y + (cls_m.h - 8.0f) * 0.5f, 8.0f, 8.0f, "close", pal::text_muted);
 
         float cy = sy_p + 24.0f;
         const float max_cy = sy_p + sh - 6.0f;
         gfx_clip(sx_p + 2.0f, cy, sw - 4.0f, max_cy - cy);
         cy -= insp_scroll_;
         float content_start = cy;
+        if (m.hud.is_hud) {
+            if (cy + 16.0f >= sy_p + 22.0f && cy <= max_cy) {
+                gfx_text(sx_p + 8.0f, cy + 3.0f, "Scale", 7.5f, pal::text_muted, ui::Align::Left, mf);
+                Rect dec_r{sx_p + sw - 74.0f, cy + 1.0f, 18.0f, 13.0f};
+                Rect inc_r{sx_p + sw - 26.0f, cy + 1.0f, 18.0f, 13.0f};
+                hit_regions_.push_back({HitKind::HudScaleStep, selected_module_, -1, dec_r});
+                hit_regions_.push_back({HitKind::HudScaleStep, selected_module_, 1, inc_r});
+                gfx_rounded_box(dec_r.x, dec_r.y, dec_r.w, dec_r.h, 3.0f, 1.0f, pal::border_subtle, pal::bg_card);
+                gfx_text(dec_r.x + dec_r.w * 0.5f, dec_r.y + 2.0f, "-", 8.0f, pal::text_primary, ui::Align::Center, mf);
+                gfx_text(sx_p + sw - 41.0f, cy + 3.0f, std::format("{:.1f}x", m.hud.scale), 7.0f, pal::text_primary, ui::Align::Center, mf);
+                gfx_rounded_box(inc_r.x, inc_r.y, inc_r.w, inc_r.h, 3.0f, 1.0f, pal::border_subtle, pal::bg_card);
+                gfx_text(inc_r.x + inc_r.w * 0.5f, inc_r.y + 2.0f, "+", 8.0f, pal::text_primary, ui::Align::Center, mf);
+            }
+            cy += 17.0f;
+        }
         for (int si = 0; si < static_cast<int>(m.settings.size()); ++si) {
             auto& s = m.settings[si];
             if (cy + 16.0f >= sy_p + 22.0f && cy <= max_cy) {
@@ -777,8 +808,13 @@ void PerlexPlugin::render_modal_gfx(int gw_i, int gh_i) {
 void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     const int mf = active_menu_font_id();
     const float anim_sc = 0.96f + 0.04f * ui_alpha_;
+#ifdef PERLEX_ANDROID
+    const float base_w = std::clamp((gw - 12.0f) * ui_scale_, std::min(gw - 8.0f, 300.0f), gw - 12.0f);
+    const float base_h = std::clamp((gh - 12.0f) * ui_scale_, std::min(gh - 8.0f, 220.0f), gh - 12.0f);
+#else
     const float base_w = std::clamp(std::min(gw - 16.0f, gw * 0.604f) * ui_scale_, 360.0f, gw - 16.0f);
     const float base_h = std::clamp((gh - 16.0f) * ui_scale_, 260.0f, gh - 16.0f);
+#endif
     const float total_w = base_w * anim_sc;
     const float total_h = base_h * anim_sc;
     const float left_x = (gw - total_w) * 0.5f;
@@ -807,13 +843,22 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     const float search_w = std::clamp(clk_x - (left_x + 92.0f * ui_scale_) - 8.0f, 76.0f, 150.0f);
     const float search_x = clk_x - search_w - 8.0f;
     Rect search_r{search_x, ctrl_y, search_w, ctrl_h};
+    if (!search_.empty()) {
+        Rect clr_r{search_r.x + search_r.w - ctrl_h, search_r.y, ctrl_h, ctrl_h};
+        hit_regions_.push_back({HitKind::SearchClear, 0, 0, clr_r});
+    }
     hit_regions_.push_back({HitKind::SearchBox, 0, 0, search_r});
     gfx_rounded_box(search_r.x, search_r.y, search_r.w, search_r.h, 4.0f, 1.0f,
                     search_focused_ ? pal::accent : pal::border_subtle, pal::bg_input);
     gfx_icon(search_r.x + 5.0f, search_r.y + (ctrl_h - 8.5f) * 0.5f, 8.5f, 8.5f, "search", pal::text_muted);
-    std::string s_disp = search_.empty() ? "Search modules..." : search_;
+    const float s_max_w = search_r.w - (search_.empty() ? 22.0f : (22.0f + ctrl_h));
+    std::string s_disp = search_.empty() ? "Search modules..." : gfx_truncate(search_, s_max_w, 8.5f, mf);
     gfx_text(search_r.x + 17.0f, search_r.y + (ctrl_h - 8.5f) * 0.5f, s_disp, 8.5f,
              search_.empty() ? pal::text_faint : pal::text_primary, ui::Align::Left, mf);
+    if (!search_.empty()) {
+        Rect clr_r{search_r.x + search_r.w - ctrl_h, search_r.y, ctrl_h, ctrl_h};
+        gfx_icon(clr_r.x + (ctrl_h - 7.0f) * 0.5f, clr_r.y + (ctrl_h - 7.0f) * 0.5f, 7.0f, 7.0f, "close", pal::text_muted);
+    }
     if (search_focused_ && editing_hex_slot_ < 0 && editing_setting_mod_ < 0 && editing_slider_mod_ < 0 &&
         !import_font_input_focused_ && std::fmod(now_, 1.0) < 0.5) {
         size_t cpos = std::min(text_cursor_, search_.size());
@@ -866,8 +911,14 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     const float footer_h = 0.0f;
     const float body_y = cat_y + 17.0f;
     const float body_h = std::max(140.0f, (top_y + total_h - footer_h) - body_y);
-    const float insp_w = 148.0f * ui_scale_;
-    const float grid_w = total_w - split_anim_ * (insp_w + 6.0f);
+#ifdef PERLEX_ANDROID
+    slide_over_insp_ = true;
+    const float insp_w = std::min(total_w - 16.0f, 190.0f * ui_scale_);
+#else
+    slide_over_insp_ = (total_w < 460.0f);
+    const float insp_w = slide_over_insp_ ? std::min(total_w - 16.0f, 180.0f * ui_scale_) : (148.0f * ui_scale_);
+#endif
+    const float grid_w = slide_over_insp_ ? total_w : (total_w - split_anim_ * (insp_w + 6.0f));
     panel_bounds_ = {left_x, top_y, total_w, total_h};
 
     render_themed_box(left_x, body_y, grid_w, body_h, 11.0f, 1.0f, pal::border_subtle, pal::bg_obsidian, false);
@@ -955,6 +1006,23 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
 
             gfx_icon(cx + 12.0f, cy + 3.5f, 9.5f, 9.5f, m.icon, m.enabled ? pal::text_primary : pal::text_muted);
 
+#ifdef PERLEX_ANDROID
+            Rect gear_r{cx + card_w - 18.0f, cy + 2.0f, 15.0f, 15.0f};
+            gfx_rounded_rect(gear_r.x + 2.0f, gear_r.y + 2.0f, gear_r.w - 4.0f, gear_r.h - 4.0f, 2.5f,
+                             sel ? pal::accent.with_alpha(55) : pal::bg_lift);
+            Rgba dot_col = blocked ? pal::text_faint : (m.enabled ? pal::accent : pal::text_muted);
+            gfx_rounded_rect(gear_r.x + 6.0f, gear_r.y + 6.0f, 3.0f, 3.0f, 1.5f, dot_col);
+
+            Rect star_r{gear_r.x - 16.0f, cy + 2.0f, 15.0f, 15.0f};
+            {
+                float pop = 1.0f + 0.35f * std::sin(m.star_pop * 3.1415926f);
+                float isz = 9.5f * pop;
+                float ioff = (15.0f - isz) * 0.5f;
+                Rgba scol = m.favorite ? pal::accent : (m.star_pop > 0.0f ? pal::text_primary : pal::text_faint);
+                gfx_icon(star_r.x + ioff, star_r.y + ioff, isz, isz,
+                         m.favorite ? "star_on" : "star_off", scol);
+            }
+#else
             Rect gear_r{cx + card_w - 14.0f, cy + 3.0f, 10.0f, 10.0f};
             gfx_rounded_rect(gear_r.x, gear_r.y, gear_r.w, gear_r.h, 2.5f,
                              sel ? pal::accent.with_alpha(55) : pal::bg_lift);
@@ -970,12 +1038,13 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
                 gfx_icon(star_r.x + ioff, star_r.y + ioff, isz, isz,
                          m.favorite ? "star_on" : "star_off", scol);
             }
+#endif
 
             std::string label = gfx_truncate(m.name, card_w - 12.0f, module_font_size_, mf);
             gfx_text(cx + 6.0f, cy + 13.5f, label, module_font_size_, m.enabled ? pal::text_primary : pal::text_muted, ui::Align::Left, mf);
 
             Rect vis_cr{cr.x, std::max(cr.y, list_y), cr.w, std::min(cr.y + cr.h, list_y + list_h) - std::max(cr.y, list_y)};
-            if (vis_cr.h > 2.0f) {
+            if (vis_cr.h > 2.0f && !(slide_over_insp_ && insp_open_)) {
                 hit_regions_.push_back({HitKind::ModuleStar, idx, 0, star_r});
                 hit_regions_.push_back({HitKind::ModuleSettings, idx, 0, gear_r});
                 hit_regions_.push_back({HitKind::ModuleToggle, idx, 0, vis_cr});
@@ -1019,6 +1088,10 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     // 4. Right Settings Inspector Panel (slides + clips smoothly with split_anim_)
     const int insp_idx = insp_open_ ? selected_module_ : closing_module_;
     if (insp_idx >= 0 && insp_idx < static_cast<int>(modules_.size()) && split_anim_ > 0.03f) {
+        if (slide_over_insp_) {
+            gfx_rounded_rect(left_x, body_y, total_w, body_h, 11.0f,
+                             Rgba(0, 0, 0, static_cast<uint8_t>(110.0f * split_anim_)));
+        }
         float vis_w = insp_w * split_anim_;
         float dx = left_x + total_w - vis_w;
         float dy = body_y;
@@ -1034,8 +1107,12 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         gfx_rounded_rect(dx + 28.0f, dy + 21.0f, chip_w, 11.0f, 3.0f, pal::bg_lift);
         gfx_text(dx + 32.0f, dy + 22.0f, cat_lbl, 8.0f, pal::text_muted, ui::Align::Left, mf);
 
-        Rect itog_r{dx + insp_w - 48.0f, dy + 9.0f, 26.0f, 14.0f};
+        Rect itog_r{dx + insp_w - 52.0f, dy + 8.0f, 26.0f, 15.0f};
+#ifdef PERLEX_ANDROID
+        Rect iclose_r{dx + insp_w - 22.0f, dy + 7.0f, 18.0f, 18.0f};
+#else
         Rect iclose_r{dx + insp_w - 19.0f, dy + 9.0f, 14.0f, 14.0f};
+#endif
         if (insp_open_) {
             hit_regions_.push_back({HitKind::ModuleToggle, insp_idx, 0, itog_r});
             hit_regions_.push_back({HitKind::SettingsClose, 0, 0, iclose_r});
@@ -1851,11 +1928,20 @@ void PerlexPlugin::handle_click(float mx, float my) {
         if (insp_open_ && insp_bounds_.contains(mx, my)) {
             for (const auto& hr : hit_regions_) {
                 if ((hr.kind == HitKind::ModuleToggle || hr.kind == HitKind::SettingsReset ||
-                     hr.kind == HitKind::SculptCloseInline || hr.kind == HitKind::SettingBool ||
+                     hr.kind == HitKind::SculptCloseInline || hr.kind == HitKind::HudScaleStep ||
+                     hr.kind == HitKind::SettingBool ||
                      hr.kind == HitKind::SettingSlider || hr.kind == HitKind::SettingChoice ||
                      hr.kind == HitKind::SettingColor || hr.kind == HitKind::SettingText) && hr.rect.contains(mx, my)) {
                     if (hr.kind == HitKind::SculptCloseInline) {
                         insp_open_ = false;
+                    } else if (hr.kind == HitKind::HudScaleStep) {
+                        auto& m = modules_[hr.index];
+                        float ds = (hr.sub_index > 0) ? 0.1f : -0.1f;
+                        m.hud.scale = std::clamp(m.hud.scale + ds, 0.5f, 2.5f);
+                        for (auto& s : m.settings) {
+                            if (s.name == "Scale") s.fval = m.hud.scale;
+                        }
+                        save_config();
                     } else if (hr.kind == HitKind::ModuleToggle) {
                         modules_[hr.index].enabled = !modules_[hr.index].enabled;
                         save_config();
@@ -1899,6 +1985,16 @@ void PerlexPlugin::handle_click(float mx, float my) {
         }
     }
 
+    if (page_ == Page::Cards && slide_over_insp_ && insp_open_ && !insp_bounds_.contains(mx, my)) {
+        bool in_dropdown = (open_choice_mod_ != -1 && open_choice_rect_.contains(mx, my));
+        if (!in_dropdown) {
+            insp_open_ = false;
+            open_choice_mod_ = -1;
+            open_choice_idx_ = -1;
+            return;
+        }
+    }
+
     for (const auto& hr : hit_regions_) {
         if (!hr.rect.contains(mx, my))
             continue;
@@ -1914,6 +2010,13 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 return;
             case HitKind::SearchBox:
                 search_focused_ = true;
+                return;
+            case HitKind::SearchClear:
+                search_.clear();
+                text_cursor_ = 0;
+                text_sel_start_ = 0;
+                target_scroll_y_ = 0.0f;
+                search_focused_ = false;
                 return;
             case HitKind::ClockStep:
                 clock_offset_min_ = std::clamp(clock_offset_min_ + hr.index, -720, 840);
@@ -2148,6 +2251,12 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 open_choice_idx_ = -1;
                 return;
             case HitKind::ModuleToggle:
+#ifdef PERLEX_ANDROID
+                if (page_ == Page::Cards && !(insp_open_ && insp_bounds_.contains(mx, my)) && !ctrl_down_) {
+                    pending_card_toggle_ = hr.index;
+                    return;
+                }
+#endif
                 if (ctrl_down_) {
                     modules_[hr.index].favorite = !modules_[hr.index].favorite;
                     modules_[hr.index].star_pop = 1.0f;
@@ -2279,6 +2388,16 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 resizing_hud_ = hr.index;
                 selected_hud_ = hr.index;
                 return;
+            case HitKind::HudScaleStep: {
+                auto& m = modules_[hr.index];
+                float ds = (hr.sub_index > 0) ? 0.1f : -0.1f;
+                m.hud.scale = std::clamp(m.hud.scale + ds, 0.5f, 2.5f);
+                for (auto& s : m.settings) {
+                    if (s.name == "Scale") s.fval = m.hud.scale;
+                }
+                save_config();
+                return;
+            }
             case HitKind::HudSnap:
                 snap_enabled_ = !snap_enabled_;
                 return;

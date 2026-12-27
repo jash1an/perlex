@@ -183,7 +183,7 @@ inline bool contains_ci(std::string_view haystack, std::string_view needle) {
 
 
 enum class HitKind : uint8_t {
-    NavPage, CloseMenu, SearchBox, ClockStep, UiScaleStep, ResetAll, BindModeToggle,
+    NavPage, CloseMenu, SearchBox, SearchClear, ClockStep, UiScaleStep, ResetAll, BindModeToggle,
     BindCapture, CategoryTab, ModuleToggle, ModuleStar, ModuleSettings, SettingsReset,
     SettingsClose, SettingBool, SettingChoice, SettingChoiceItem, SettingSlider, SliderText, SettingText,
     SettingColor, SettingColorSV, SettingColorHue, SettingColorAlpha,
@@ -193,7 +193,7 @@ enum class HitKind : uint8_t {
     CtxSlider, CtxBorderCycle, CtxToggle, CtxIconAlign,
     MenuFontCycle, ImportFontOpen, ImportFontPick, ImportFontPathEdit, ImportFontClose, ResizeModeToggle,
     SculptWidget, SculptCornerResize, SculptRailIcon, SculptRailToggleSide, SculptCtxItem, SculptCloseInline, SculptHelpToggle,
-    ScanFonts, ModFontStep, MenuBindCapture, HudResize, HudSnap, HudGrid, HudDone
+    ScanFonts, ModFontStep, MenuBindCapture, HudResize, HudScaleStep, HudSnap, HudGrid, HudDone
 };
 struct HitRegion {
     HitKind kind;

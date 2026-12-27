@@ -1367,12 +1367,22 @@ perlin::Flow PerlexPlugin::onMouseButton(const abi::EventMouseButton& e) {
             touch_long_press_fired_ = false;
             touch_scrolling_grid_ = false;
             touch_scroll_start_val_ = target_scroll_y_;
+            pending_card_toggle_ = -1;
             handle_click(mx, my);
         } else {
+            const bool lp_fired = touch_long_press_fired_;
+            const bool was_scrolling = touch_scrolling_grid_;
+            const int pending_tog = pending_card_toggle_;
             touch_press_time_ = -1.0;
             touch_long_press_fired_ = false;
             touch_scrolling_grid_ = false;
+            pending_card_toggle_ = -1;
             bool moved = drag_moved_ || (std::hypot(mx - drag_start_x_, my - drag_start_y_) > 3.0f);
+            if (pending_tog >= 0 && pending_tog < static_cast<int>(modules_.size()) &&
+                !moved && !lp_fired && !was_scrolling) {
+                modules_[pending_tog].enabled = !modules_[pending_tog].enabled;
+                save_config();
+            }
             if (dragging_rail_mod_ >= 0 && dragging_rail_mod_ < static_cast<int>(modules_.size())) {
                 bool on_canvas = theme_cfg_.behavior.rail_right ? (mx < last_gw_ - 34.0f) : (mx > 34.0f);
                 if (on_canvas) {
