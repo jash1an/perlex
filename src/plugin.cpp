@@ -728,8 +728,8 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
                 effects_cache_ = std::move(*fx);
             }
         }
-        render_hud_gfx_text_layer();
     }
+    render_hud_gfx_text_layer();
 }
 
 void PerlexPlugin::onInteract(const abi::EventInteract& e) {

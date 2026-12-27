@@ -617,7 +617,8 @@ void PerlexPlugin::hud_draw_text(ui::Canvas& g, std::string_view id, float x, fl
         return;
     }
     for (auto& existing : hud_text_queue_) {
-        if (existing.mod_id == id && std::abs(existing.x - x) < 2.0f && std::abs(existing.y - y) < 1.5f) {
+        if (existing.mod_id == id && existing.align == align &&
+            std::abs(existing.x - x) < 2.0f && std::abs(existing.y - y) < 1.5f) {
             existing.x = x;
             existing.y = y;
             existing.px_sz = px_size;
@@ -669,8 +670,8 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
     }
     const float sw = static_cast<float>(disp->width);
     const float sh = static_cast<float>(disp->height);
-    const float s = (hud_canvas_w_ > 1.0f) ? (sw / hud_canvas_w_)
-                                           : static_cast<float>(std::max(1, gui_scale_));
+    const float s = std::max(0.5f, (hud_canvas_w_ > 1.0f) ? (sw / hud_canvas_w_)
+                                                          : static_cast<float>(std::max(1, gui_scale_)));
     gfx_scale_ = s;
 
     // Skip rebuilding & submitting vertices when the HUD text layer is identical to the last frame
@@ -684,8 +685,11 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
         mix(static_cast<uint64_t>(std::lround(run.y * 10.0f)));
         mix(static_cast<uint64_t>(std::lround(run.px_sz * 10.0f)));
         mix(gfx::rgba8(run.col.r, run.col.g, run.col.b, run.col.a));
-        mix(static_cast<uint64_t>(run.font_id) | (static_cast<uint64_t>(run.shadow) << 16));
+        mix(static_cast<uint64_t>(run.font_id) |
+            (static_cast<uint64_t>(run.shadow) << 16) |
+            (static_cast<uint64_t>(run.align) << 17));
         for (unsigned char ch : run.text) mix(ch);
+        mix(0xFFu); // delimiter so adjacent run strings cannot collide
     }
     if (hud_text_submitted_ && h == last_hud_hash_) {
         hud_text_queue_.clear();
@@ -731,8 +735,9 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
                         bx += gl.adv * sc;
                     }
                 };
+                const float sh_off = 1.0f / s;
                 if (run.shadow)
-                    emit_bf(start_x + 0.8f, run.y + 0.8f, Rgba{0, 0, 0, static_cast<uint8_t>(run.col.a * 0.72f)});
+                    emit_bf(start_x + sh_off, run.y + sh_off, Rgba{0, 0, 0, static_cast<uint8_t>(run.col.a * 0.55f)});
                 emit_bf(start_x, run.y, run.col);
                 return;
             }
@@ -768,8 +773,9 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
                 cx += adv * sc;
             }
         };
+        const float sh_off = 1.0f / s;
         if (run.shadow)
-            emit_str(start_x + 0.8f, run.y + 0.8f, Rgba{0, 0, 0, static_cast<uint8_t>(run.col.a * 0.72f)});
+            emit_str(start_x + sh_off, run.y + sh_off, Rgba{0, 0, 0, static_cast<uint8_t>(run.col.a * 0.55f)});
         emit_str(start_x, run.y, run.col);
     };
 
@@ -818,9 +824,9 @@ void PerlexPlugin::draw_keystrokes(ui::Canvas& g) {
             hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + (kh - 7.0f * sc) * 0.5f, label,
                           7.6f * sc, tcol, sh, ui::Align::Center);
         } else {
-            hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + kh * 0.16f, label,
+            hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + kh * 0.14f, label,
                           6.8f * sc, tcol, sh, ui::Align::Center);
-            hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + kh * 0.58f, sub_lbl,
+            hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + kh * 0.60f, sub_lbl,
                           5.2f * sc, tcol.with_alpha(210), sh, ui::Align::Center);
         }
     };
