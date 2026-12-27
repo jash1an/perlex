@@ -818,10 +818,10 @@ void PerlexPlugin::draw_keystrokes(ui::Canvas& g) {
             hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + (kh - 7.0f * sc) * 0.5f, label,
                           7.6f * sc, tcol, sh, ui::Align::Center);
         } else {
-            hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + kh * 0.22f, label,
-                          7.2f * sc, tcol, sh, ui::Align::Center);
+            hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + kh * 0.16f, label,
+                          6.8f * sc, tcol, sh, ui::Align::Center);
             hud_draw_text(g, "keystrokes", kx + kw * 0.5f, ky + kh * 0.58f, sub_lbl,
-                          5.5f * sc, tcol.with_alpha(210), sh, ui::Align::Center);
+                          5.2f * sc, tcol.with_alpha(210), sh, ui::Align::Center);
         }
     };
 
@@ -843,7 +843,7 @@ void PerlexPlugin::draw_keystrokes(ui::Canvas& g) {
         std::string rtxt = setting_text("keystrokes", "RMB Text", "RMB");
         std::string lcps = show_cps ? replace_tok(setting_text("keystrokes", "LMB CPS Text", "{value} CPS"), "{value}", std::to_string(lmb_clicks_.size())) : std::string();
         std::string rcps = show_cps ? replace_tok(setting_text("keystrokes", "RMB CPS Text", "{value} CPS"), "{value}", std::to_string(rmb_clicks_.size())) : std::string();
-        float mh = (show_cps ? 22.0f : 18.0f) * sc;
+        float mh = (show_cps ? 24.0f : 18.0f) * sc;
         draw_key(x0, cy, mw, mh, ltxt, lcps, key_anim_[4]);
         draw_key(x0 + mw + gap, cy, mw, mh, rtxt, rcps, key_anim_[5]);
         cy += mh + gap;

@@ -908,7 +908,7 @@ void PerlexPlugin::check_for_updates() {
             }
             return std::tuple<int, int, int>{parts[0], parts[1], parts[2]};
         };
-        const auto cur = parse_ver("0.2.1");
+        const auto cur = parse_ver("0.2.2");
         const auto latest = parse_ver(tag);
         if (latest > cur) {
             update_available_ = true;
