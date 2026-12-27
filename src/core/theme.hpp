@@ -141,7 +141,7 @@ struct ThemeBehavior {
     bool click_through = false;
     bool esc_to_cards = false;
     bool rail_right = false;
-    bool resize_corners = false;
+    bool resize_corners = true;
 };
 
 struct ThemeAssets {

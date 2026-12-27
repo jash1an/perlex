@@ -480,9 +480,9 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
             const float hr_off = 7.0f;
             const float vis_sz = 6.5f;
 #else
-            const float hr_sz = 7.0f;
-            const float hr_off = 3.5f;
-            const float vis_sz = 4.0f;
+            const float hr_sz = 10.0f;
+            const float hr_off = 5.0f;
+            const float vis_sz = 5.0f;
 #endif
             const Rect corners[4] = {
                 {wr.x - hr_off,          wr.y - hr_off,          hr_sz, hr_sz},

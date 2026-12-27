@@ -1243,10 +1243,10 @@ perlin::Flow PerlexPlugin::onKeyRaw(const abi::EventKeyRaw& e) {
         const bool is_tab   = (e.key == 258 || e.key == 9);
         const bool is_s     = (e.key == 'S' || e.key == 's');
         const bool is_f     = (e.key == 'F' || e.key == 'f');
-        const bool is_prev_tab = (e.key == 'Q' || e.key == 'q' || e.key == '[');
-        const bool is_next_tab = (e.key == 'E' || e.key == 'e' || e.key == ']');
-        const bool is_dec   = (e.key == '-' || e.key == '[');
-        const bool is_inc   = (e.key == '=' || e.key == ']' || e.key == '+');
+        const bool is_prev_tab = (e.key == 'Q' || e.key == 'q');
+        const bool is_next_tab = (e.key == 'E' || e.key == 'e');
+        const bool is_dec   = (e.key == '-');
+        const bool is_inc   = (e.key == '=' || e.key == '+');
 
         // 1. Inspector navigation (Cards inspector & Sculpt inline popup)
         if (insp_open_ && selected_module_ >= 0 && selected_module_ < static_cast<int>(modules_.size())) {
@@ -1600,11 +1600,10 @@ perlin::Flow PerlexPlugin::onMouseWheel(const abi::EventMouseWheel& e) {
                                              -14.0f, std::max(0.0f, rail_max_scroll_) + 14.0f);
             return perlin::Flow::cancel;
         }
-        for (int i = static_cast<int>(modules_.size()) - 1; i >= 0; --i) {
-            auto& m = modules_[i];
-            if (!m.hud.is_hud || !m.enabled) continue;
-            Rect wr{m.hud.x, m.hud.y, m.hud.w * m.hud.scale, m.hud.h * m.hud.scale};
-            if (wr.contains(last_mx_, last_my_)) {
+        for (auto it = hit_regions_.rbegin(); it != hit_regions_.rend(); ++it) {
+            if (it->kind != HitKind::SculptWidget) continue;
+            if (it->rect.contains(last_mx_, last_my_) && it->index >= 0 && it->index < static_cast<int>(modules_.size())) {
+                auto& m = modules_[it->index];
                 float ds = (e.dy > 0.0f) ? 0.08f : ((e.dy < 0.0f) ? -0.08f : 0.0f);
                 m.hud.scale = std::clamp(m.hud.scale + ds, 0.5f, 2.5f);
                 for (auto& s : m.settings) {
