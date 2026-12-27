@@ -83,11 +83,6 @@ void PerlexPlugin::render_themed_box(float x, float y, float w, float h, float r
         return;
     }
     gfx_rounded_box(x, y, w, h, rad, bw, bcol, fill);
-    if (active && theme_cfg_.palette.border_fade_end.a > 0) {
-        gfx_grad_quad(x + rad, y, std::max(1.0f, w - 2.0f * rad), bw,
-                      theme_cfg_.palette.border_active, theme_cfg_.palette.border_fade_end,
-                      theme_cfg_.palette.border_fade_end, theme_cfg_.palette.border_active);
-    }
     if (theme_cfg_.style.border_style == BorderStyle::Double && w > 8.0f && h > 8.0f) {
         gfx_rounded_box(x + 2.5f, y + 2.5f, w - 5.0f, h - 5.0f, std::max(0.0f, rad - 2.0f), 0.75f,
                         bcol.with_alpha(140), Rgba(0, 0, 0, 0));
