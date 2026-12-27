@@ -320,7 +320,7 @@ const std::vector<ThemePresetEntry>& theme_presets() {
             t.palette.toggle_on_dot = {165, 148, 199, 255};
             t.palette.toggle_off = {38, 33, 51, 255};
             t.palette.corner_tick = {165, 148, 199, 89};
-            v.push_back({t.name, t});
+            v.push_back({"Quiet Dusk Violet", t});
         }
         // 3. Signal Amber
         {
@@ -338,7 +338,7 @@ const std::vector<ThemePresetEntry>& theme_presets() {
             t.palette.toggle_on = {74, 52, 16, 255};
             t.palette.toggle_on_dot = {245, 158, 11, 255};
             t.palette.corner_tick = {245, 158, 11, 100};
-            v.push_back({t.name, t});
+            v.push_back({"Signal Amber", t});
         }
         // 4. Ice Blue
         {
@@ -356,7 +356,7 @@ const std::vector<ThemePresetEntry>& theme_presets() {
             t.palette.toggle_on = {20, 56, 78, 255};
             t.palette.toggle_on_dot = {56, 189, 248, 255};
             t.palette.corner_tick = {56, 189, 248, 95};
-            v.push_back({t.name, t});
+            v.push_back({"Ice Blue", t});
         }
         // 5. Mint
         {
@@ -374,7 +374,7 @@ const std::vector<ThemePresetEntry>& theme_presets() {
             t.palette.toggle_on = {18, 58, 44, 255};
             t.palette.toggle_on_dot = {52, 211, 153, 255};
             t.palette.corner_tick = {52, 211, 153, 95};
-            v.push_back({t.name, t});
+            v.push_back({"Mint", t});
         }
         // 6. Crimson
         {
@@ -392,7 +392,7 @@ const std::vector<ThemePresetEntry>& theme_presets() {
             t.palette.toggle_on = {74, 28, 30, 255};
             t.palette.toggle_on_dot = {239, 68, 68, 255};
             t.palette.corner_tick = {239, 68, 68, 95};
-            v.push_back({t.name, t});
+            v.push_back({"Crimson", t});
         }
         // 7. Monochrome
         {
@@ -410,7 +410,7 @@ const std::vector<ThemePresetEntry>& theme_presets() {
             t.palette.toggle_on = {64, 64, 72, 255};
             t.palette.toggle_on_dot = {244, 244, 245, 255};
             t.palette.corner_tick = {228, 228, 231, 80};
-            v.push_back({t.name, t});
+            v.push_back({"Monochrome", t});
         }
 
         return v;
