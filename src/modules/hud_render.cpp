@@ -213,7 +213,8 @@ std::string PerlexPlugin::format_batch1_label(std::string_view id) const {
         } else {
             int64_t ms = 0;
             if (auto c = perlin::api::clock()) ms = *c;
-            int64_t local_sec = (ms / 1000) + static_cast<int64_t>(clock_offset_min_) * 60LL;
+            int64_t tz_sec = static_cast<int64_t>(std::llround(setting_float("clock", "Timezone Offset (h)", 0.0f) * 3600.0f));
+            int64_t local_sec = (ms / 1000) + static_cast<int64_t>(clock_offset_min_) * 60LL + tz_sec;
             int64_t days = (local_sec >= 0) ? (local_sec / 86400) : ((local_sec - 86399) / 86400);
             int64_t tod = local_sec - days * 86400;
             int hh = static_cast<int>(tod / 3600);
