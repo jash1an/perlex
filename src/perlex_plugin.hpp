@@ -377,6 +377,8 @@ private:
     bool touch_long_press_fired_ = false;
     bool touch_scrolling_grid_ = false;
     float touch_scroll_start_val_ = 0.0f;
+    int pending_card_toggle_ = -1;
+    bool slide_over_insp_ = false;
     int resize_corner_ = -1;
     float resize_anchor_x_ = 0.0f;
     float resize_anchor_y_ = 0.0f;
