@@ -461,6 +461,20 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
         float h = (m.id == "keystrokes" || m.id == "inventory_hud" || m.id == "mouse_strokes" || m.id == "target_hud")
                   ? (m.hud.h * sc)
                   : std::max(m.hud.h * sc, static_cast<float>(lines) * 11.0f * sc + pad);
+        if (m.id == "keystrokes") {
+            const float ksc = sc * setting_float("keystrokes", "Key Size", 1.0f);
+            const float ksz = 24.0f * ksc;
+            const float kgap = setting_float("keystrokes", "Key Spacing", 2.0f) * ksc;
+            w = ksz * 3.0f + kgap * 2.0f;
+            h = (ksz + kgap) * 2.0f;
+            if (setting_bool("keystrokes", "Show Mouse", true)) {
+                const bool show_cps = setting_bool("keystrokes", "Show CPS", true);
+                h += (show_cps ? 24.0f : 18.0f) * ksc + kgap;
+            }
+            if (setting_bool("keystrokes", "Show Space", true)) {
+                h += 14.0f * ksc;
+            }
+        }
         Rect wr{m.hud.x, m.hud.y, w, h};
         bool sel = (insp_open_ && selected_module_ == i) || (ctx_menu_open_ && ctx_menu_mod_ == i) || (selected_hud_ == i);
         bool hov = wr.contains(last_mx_, last_my_);
@@ -505,13 +519,9 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
             gfx_rect_border(wr.x, wr.y, wr.w, wr.h, bbw, resolve_hud_color(m.id, "Border Color", "Border Chroma", pal::border_subtle));
         }
 
-        // Subtle Sculpt corner brackets
+        // Clean full-rectangle outline in Edit HUD
         Rgba br_col = sel ? theme_cfg_.palette.accent : (hov ? theme_cfg_.palette.border_fade_end : theme_cfg_.palette.border_active);
-        const float cl = 5.0f;
-        gfx_rect(wr.x, wr.y, cl, 1.0f, br_col); gfx_rect(wr.x, wr.y, 1.0f, cl, br_col);
-        gfx_rect(wr.x + wr.w - cl, wr.y, cl, 1.0f, br_col); gfx_rect(wr.x + wr.w - 1.0f, wr.y, 1.0f, cl, br_col);
-        gfx_rect(wr.x, wr.y + wr.h - 1.0f, cl, 1.0f, br_col); gfx_rect(wr.x, wr.y + wr.h - cl, 1.0f, cl, br_col);
-        gfx_rect(wr.x + wr.w - cl, wr.y + wr.h - 1.0f, cl, 1.0f, br_col); gfx_rect(wr.x + wr.w - 1.0f, wr.y + wr.h - cl, 1.0f, cl, br_col);
+        gfx_rect_border(wr.x, wr.y, wr.w, wr.h, 1.0f, br_col);
 
         if (m.id == "keystrokes") {
             const float ksc = sc * setting_float("keystrokes", "Key Size", 1.0f);
