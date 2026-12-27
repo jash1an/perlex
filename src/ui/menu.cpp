@@ -529,8 +529,8 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
                 if (sub_lbl.empty()) {
                     gfx_text(kx + kw * 0.5f, ky + (kh - 7.0f * ksc) * 0.5f, label, 7.6f * ksc, tc_idle, ui::Align::Center, fid);
                 } else {
-                    gfx_text(kx + kw * 0.5f, ky + kh * 0.16f, label, 6.8f * ksc, tc_idle, ui::Align::Center, fid);
-                    gfx_text(kx + kw * 0.5f, ky + kh * 0.58f, sub_lbl, 5.2f * ksc, tc_idle.with_alpha(210), ui::Align::Center, fid);
+                    gfx_text(kx + kw * 0.5f, ky + kh * 0.14f, label, 6.8f * ksc, tc_idle, ui::Align::Center, fid);
+                    gfx_text(kx + kw * 0.5f, ky + kh * 0.60f, sub_lbl, 5.2f * ksc, tc_idle.with_alpha(210), ui::Align::Center, fid);
                 }
             };
             draw_k(wr.x + ksz + gap, wr.y, ksz, ksz, setting_text("keystrokes", "W Key", "W"), {});
