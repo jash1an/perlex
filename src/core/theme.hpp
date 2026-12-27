@@ -66,23 +66,23 @@ struct ModuleAccentOverride {
 };
 
 struct ThemePalette {
-    Rgba bg{17, 18, 20, 199};               // #111214 @ ~78%
-    Rgba surface{24, 26, 29, 235};          // #181A1D
-    Rgba card{29, 31, 35, 240};             // #1D1F23
+    Rgba bg{133, 145, 167, 38};             // #8591A726
+    Rgba surface{127, 136, 147, 62};        // #7F88933E
+    Rgba card{29, 31, 35, 91};              // #1D1F235B
     Rgba border{43, 46, 51, 255};           // #2B2E33
     Rgba border_active{74, 79, 87, 255};    // #4A4F57
     Rgba border_fade_end{122, 167, 199, 255}; // #7AA7C7
-    Rgba accent{122, 167, 199, 255};        // #7AA7C7
-    Rgba text{221, 225, 230, 255};          // #DDE1E6
+    Rgba accent{107, 182, 166, 255};        // #6BB6A6
+    Rgba text{255, 255, 255, 255};          // #FFFFFF
     Rgba muted{122, 128, 137, 255};         // #7A8089
     Rgba success{74, 222, 128, 255};        // #4ADE80
     Rgba danger{248, 113, 113, 255};        // #F87171
     Rgba toggle_on{40, 52, 61, 255};        // #28343D
     Rgba toggle_on_dot{122, 167, 199, 255}; // #7AA7C7
     Rgba toggle_off{34, 36, 40, 255};       // #222428
-    Rgba grid{255, 255, 255, 13};           // #FFFFFF @ ~5%
+    Rgba grid{255, 255, 255, 0};            // #FFFFFF00
     Rgba corner_tick{122, 167, 199, 89};    // #7AA7C7 @ ~35%
-    float global_alpha = 1.0f;
+    float global_alpha = 0.58f;
     float dim_alpha = 0.20f;
     std::vector<ModuleAccentOverride> module_accents;
 };

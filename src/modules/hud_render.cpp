@@ -617,7 +617,7 @@ void PerlexPlugin::hud_draw_text(ui::Canvas& g, std::string_view id, float x, fl
         return;
     }
     for (auto& existing : hud_text_queue_) {
-        if (existing.mod_id == id && std::abs(existing.y - y) < 1.5f) {
+        if (existing.mod_id == id && std::abs(existing.x - x) < 2.0f && std::abs(existing.y - y) < 1.5f) {
             existing.x = x;
             existing.y = y;
             existing.px_sz = px_size;

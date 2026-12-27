@@ -103,14 +103,6 @@ void PerlexPlugin::render_background_fx(float gw, float gh) {
         gfx_rect(0, 0, gw, gh, pal::overlay_dim);
     }
 
-    if (theme_cfg_.background.grid || theme_cfg_.background.mode == BackgroundFxMode::Grid) {
-        const float step = 28.0f;
-        const Rgba gc = theme_cfg_.palette.grid;
-        for (float gx = 0; gx < gw; gx += step)
-            gfx_rect(gx, 0, 1.0f, gh, gc);
-        for (float gy = 0; gy < gh; gy += step)
-            gfx_rect(0, gy, gw, 1.0f, gc);
-    }
     if (theme_cfg_.background.scanlines || theme_cfg_.background.mode == BackgroundFxMode::Scanlines) {
         for (float sy = 0; sy < gh; sy += 4.0f)
             gfx_rect(0, sy, gw, 1.0f, Rgba(0, 0, 0, 32));
@@ -238,25 +230,27 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
     render_background_fx(gw, gh);
     const int mf = active_menu_font_id();
 
-    // 1. Top 1-line Bar: logo, search, N/ON, Cards | Sculpt mode toggle, Snap, ?, Close
-    const float bar_w = std::min(gw - 24.0f, 680.0f);
-    const float bar_h = 22.0f;
+    // 1. Compact Floating Top Bar (leaves top-left/top-right HUD & hotbar clear)
+    const float bar_w = std::min(gw - 32.0f, 380.0f);
+    const float bar_h = 18.0f;
     const float bx = (gw - bar_w) * 0.5f;
-    const float by = 8.0f;
-    render_themed_box(bx, by, bar_w, bar_h, theme_cfg_.style.radius, 1.0f, pal::border_subtle, pal::bg_obsidian, false);
+    const float by = 5.0f;
+    Rgba bar_bg = pal::bg_obsidian;
+    bar_bg.a = static_cast<uint8_t>(std::min<int>(bar_bg.a, 180));
+    render_themed_box(bx, by, bar_w, bar_h, theme_cfg_.style.radius, 1.0f, pal::border_subtle, bar_bg, false);
 
-    gfx_icon(bx + 7.0f, by + 4.5f, 12.0f, 12.0f, "perlex_logo_512", pal::text_primary);
-    gfx_text(bx + 23.0f, by + 6.5f, "PERLEX", 8.5f, pal::text_primary, ui::Align::Left, mf);
-    gfx_text(bx + 62.0f, by + 7.0f, std::format("{}/{} ON", count_enabled(), modules_.size()), 7.5f, pal::text_muted, ui::Align::Left, mf);
+    gfx_icon(bx + 5.0f, by + 3.5f, 11.0f, 11.0f, "perlex_logo_512", pal::text_primary);
+    gfx_text(bx + 19.0f, by + 5.0f, "PERLEX", 7.8f, pal::text_primary, ui::Align::Left, mf);
+    gfx_text(bx + 54.0f, by + 5.5f, std::format("{}/{}", count_enabled(), modules_.size()), 7.0f, pal::text_muted, ui::Align::Left, mf);
 
-    Rect close_r{bx + bar_w - 20.0f, by + 3.5f, 15.0f, 15.0f};
-    Rect help_r{close_r.x - 18.0f, by + 3.5f, 15.0f, 15.0f};
-    Rect snap_r{help_r.x - 36.0f, by + 3.5f, 33.0f, 15.0f};
-    Rect sculpt_r{snap_r.x - 42.0f, by + 3.5f, 39.0f, 15.0f};
-    Rect cards_r{sculpt_r.x - 40.0f, by + 3.5f, 38.0f, 15.0f};
-    const float sx = bx + 104.0f;
-    const float sw = std::max(56.0f, cards_r.x - sx - 6.0f);
-    Rect search_r{sx, by + 3.5f, sw, 15.0f};
+    Rect close_r{bx + bar_w - 17.0f, by + 2.0f, 14.0f, 14.0f};
+    Rect help_r{close_r.x - 16.0f, by + 2.0f, 14.0f, 14.0f};
+    Rect snap_r{help_r.x - 32.0f, by + 2.0f, 30.0f, 14.0f};
+    Rect sculpt_r{snap_r.x - 40.0f, by + 2.0f, 38.0f, 14.0f};
+    Rect cards_r{sculpt_r.x - 34.0f, by + 2.0f, 32.0f, 14.0f};
+    const float sx = bx + 84.0f;
+    const float sw = std::max(44.0f, cards_r.x - sx - 5.0f);
+    Rect search_r{sx, by + 2.0f, sw, 14.0f};
 
     hit_regions_.push_back({HitKind::SearchBox, 0, 0, search_r});
     hit_regions_.push_back({HitKind::NavPage, static_cast<int>(Page::Cards), 0, cards_r});
@@ -501,6 +495,50 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
         gfx_rect(wr.x, wr.y + wr.h - 1.0f, cl, 1.0f, br_col); gfx_rect(wr.x, wr.y + wr.h - cl, 1.0f, cl, br_col);
         gfx_rect(wr.x + wr.w - cl, wr.y + wr.h - 1.0f, cl, 1.0f, br_col); gfx_rect(wr.x + wr.w - 1.0f, wr.y + wr.h - cl, 1.0f, cl, br_col);
 
+        if (m.id == "keystrokes") {
+            const float ksc = sc * setting_float("keystrokes", "Key Size", 1.0f);
+            const float ksz = 24.0f * ksc;
+            const float gap = setting_float("keystrokes", "Key Spacing", 2.0f) * ksc;
+            const bool show_bg = setting_bool("keystrokes", "Show BG", true);
+            const bool show_bd = setting_bool("keystrokes", "Border", true);
+            const float bw = setting_float("keystrokes", "Border Width", 1.0f);
+            const Rgba idle_bg = resolve_hud_color("keystrokes", "BG Color", "BG Chroma", pal::bg_card.with_alpha(185));
+            const Rgba bc = resolve_hud_color("keystrokes", "Border Color", "Border Chroma", pal::border_subtle);
+            const Rgba tc_idle = resolve_hud_color("keystrokes", "Text Color", "Text Chroma", pal::text_primary);
+            auto draw_k = [&](float kx, float ky, float kw, float kh, std::string_view label, std::string_view sub_lbl) {
+                if (show_bg) gfx_rect(kx, ky, kw, kh, idle_bg);
+                if (show_bd) gfx_rect_border(kx, ky, kw, kh, bw, bc);
+                if (sub_lbl.empty()) {
+                    gfx_text(kx + kw * 0.5f, ky + (kh - 7.0f * ksc) * 0.5f, label, 7.6f * ksc, tc_idle, ui::Align::Center, fid);
+                } else {
+                    gfx_text(kx + kw * 0.5f, ky + kh * 0.22f, label, 7.2f * ksc, tc_idle, ui::Align::Center, fid);
+                    gfx_text(kx + kw * 0.5f, ky + kh * 0.58f, sub_lbl, 5.5f * ksc, tc_idle.with_alpha(210), ui::Align::Center, fid);
+                }
+            };
+            draw_k(wr.x + ksz + gap, wr.y, ksz, ksz, setting_text("keystrokes", "W Key", "W"), {});
+            draw_k(wr.x, wr.y + ksz + gap, ksz, ksz, setting_text("keystrokes", "A Key", "A"), {});
+            draw_k(wr.x + ksz + gap, wr.y + ksz + gap, ksz, ksz, setting_text("keystrokes", "S Key", "S"), {});
+            draw_k(wr.x + (ksz + gap) * 2.0f, wr.y + ksz + gap, ksz, ksz, setting_text("keystrokes", "D Key", "D"), {});
+            float cy = wr.y + (ksz + gap) * 2.0f;
+            float total_w = ksz * 3.0f + gap * 2.0f;
+            if (setting_bool("keystrokes", "Show Mouse", true)) {
+                float mw = (total_w - gap) * 0.5f;
+                bool show_cps = setting_bool("keystrokes", "Show CPS", true);
+                std::string lcps = show_cps ? replace_tok(setting_text("keystrokes", "LMB CPS Text", "{value} CPS"), "{value}", std::to_string(lmb_clicks_.size())) : std::string();
+                std::string rcps = show_cps ? replace_tok(setting_text("keystrokes", "RMB CPS Text", "{value} CPS"), "{value}", std::to_string(rmb_clicks_.size())) : std::string();
+                float mh = (show_cps ? 22.0f : 18.0f) * ksc;
+                draw_k(wr.x, cy, mw, mh, setting_text("keystrokes", "LMB Text", "LMB"), lcps);
+                draw_k(wr.x + mw + gap, cy, mw, mh, setting_text("keystrokes", "RMB Text", "RMB"), rcps);
+                cy += mh + gap;
+            }
+            if (setting_bool("keystrokes", "Show Space", true)) {
+                float sw_frac = std::clamp(setting_float("keystrokes", "Spacebar Width", 1.0f), 0.3f, 1.0f);
+                float bw_sp = total_w * sw_frac;
+                draw_k(wr.x + (total_w - bw_sp) * 0.5f, cy, bw_sp, 14.0f * ksc, "---", {});
+            }
+            continue;
+        }
+
         // Text color, shadow, padding, multiline & font matching hud_render.cpp
         Rgba tcol = resolve_hud_color(m.id, "Text Color", "Text Chroma", pal::text_primary);
         if (m.id == "ping" && setting_bool("ping", "Color By Ping", true) && ping_ms_ >= 0.0f) {
@@ -740,11 +778,11 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
 
     // 1. Top Command Bar (compact)
     render_themed_box(left_x, top_y, total_w, bar_h, 8.0f, 1.0f, pal::border_subtle, pal::bg_obsidian, false);
-    const float logo_sz = 14.0f * ui_scale_;
-    gfx_rounded_rect(left_x + 7.0f, top_y + (bar_h - logo_sz) * 0.5f, logo_sz, logo_sz, 4.0f, pal::bg_lift);
-    gfx_icon(left_x + 8.5f, top_y + (bar_h - logo_sz) * 0.5f + 1.5f, logo_sz - 3.0f, logo_sz - 3.0f, "perlex_logo_512", pal::text_primary);
-    gfx_text(left_x + 11.0f + logo_sz, top_y + 4.5f, "PERLEX", 9.5f * ui_scale_, pal::text_primary, ui::Align::Left, mf);
-    gfx_text(left_x + 11.0f + logo_sz, top_y + 14.5f, std::format("{} / {} ON", count_enabled(), modules_.size()), 7.0f * ui_scale_, pal::text_muted, ui::Align::Left, mf);
+    const float logo_sz = 12.0f * ui_scale_;
+    gfx_icon(left_x + 7.0f, top_y + (bar_h - logo_sz) * 0.5f, logo_sz, logo_sz, "perlex_logo_512", pal::text_primary);
+    gfx_text(left_x + 7.0f + logo_sz + 0.5f, top_y + (bar_h - 8.0f * ui_scale_) * 0.5f, "ERLEX", 8.0f * ui_scale_, pal::text_primary, ui::Align::Left, mf);
+    const float badge_x = left_x + 7.0f + logo_sz + gfx_text_width("ERLEX", 8.0f * ui_scale_, mf) + 6.0f;
+    gfx_text(badge_x, top_y + (bar_h - 6.8f * ui_scale_) * 0.5f, std::format("{}/{} ON", count_enabled(), modules_.size()), 6.8f * ui_scale_, pal::text_muted, ui::Align::Left, mf);
 
     // Right-side controls: Clock, Cards | Sculpt mode toggle, Close
     const float ctrl_h = 15.0f * ui_scale_;
