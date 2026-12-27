@@ -774,25 +774,9 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         gfx_rect(cx, search_r.y + 3.0f, 1.0f, ctrl_h - 6.0f, pal::text_primary);
     }
 
-    int64_t ms = 0;
-    if (auto c = perlin::api::clock())
-        ms = *c;
-    int64_t mins_total = (ms / 60000 + clock_offset_min_ + 1440) % 1440;
-    gfx_text(clk_x, ctrl_y + 3.0f, std::format("{:02d}:{:02d}", mins_total / 60, mins_total % 60), 8.5f, pal::text_muted, ui::Align::Left, mf);
-
-    hit_regions_.push_back({HitKind::ClockStep, -30, 0, minus_r});
-    hit_regions_.push_back({HitKind::ClockStep, 30, 0, plus_r});
     hit_regions_.push_back({HitKind::NavPage, static_cast<int>(Page::Cards), 0, cards_r});
     hit_regions_.push_back({HitKind::NavPage, static_cast<int>(Page::Sculpt), 0, sculpt_r});
     hit_regions_.push_back({HitKind::CloseMenu, 0, 0, close_r});
-
-    gfx_rounded_box(minus_r.x, minus_r.y, minus_r.w, minus_r.h, 4.0f, 1.0f, pal::border_subtle,
-                    minus_r.contains(last_mx_, last_my_) ? pal::bg_card_hover : pal::bg_card);
-    gfx_text(minus_r.x + minus_r.w * 0.5f, minus_r.y + 3.0f, "-", 8.5f, pal::text_primary, ui::Align::Center, mf);
-
-    gfx_rounded_box(plus_r.x, plus_r.y, plus_r.w, plus_r.h, 4.0f, 1.0f, pal::border_subtle,
-                    plus_r.contains(last_mx_, last_my_) ? pal::bg_card_hover : pal::bg_card);
-    gfx_text(plus_r.x + plus_r.w * 0.5f, plus_r.y + 3.0f, "+", 8.5f, pal::text_primary, ui::Align::Center, mf);
 
     render_themed_box(cards_r.x, cards_r.y, cards_r.w, cards_r.h, 4.0f, 1.0f, pal::accent,
                       theme_cfg_.palette.toggle_on, true);
