@@ -136,6 +136,7 @@ void PerlexPlugin::onEnable(Context& ctx) {
     load_config();
     scan_custom_assets();
     theme_cfg_.apply_to_palette();
+    check_for_updates();
 }
 
 void PerlexPlugin::onDisable(Context&) {

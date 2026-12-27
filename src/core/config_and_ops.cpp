@@ -816,9 +816,15 @@ void PerlexPlugin::update_discord_rpc() {
     }
     abi::DiscordPresenceData d{};
     d.enabled = true;
-    d.appId = "1283084020262735942";
-    d.largeImage = "perlex";
+    d.appId = "1585999940516057098";
+    d.largeImage = "perlex_logo_512";
     d.largeText = "Perlex Client";
+    d.smallImage = "perlin_icon_512";
+    d.smallText = "Perlin";
+    d.button1Label = "GitHub";
+    d.button1Url = "https://github.com/jash1an/perlex";
+    d.button2Label = "Discord";
+    d.button2Url = "https://discord.gg/47EKsvCDuH";
     d.ticks = 120;
     std::string addr = server_addr_;
     std::string lower_addr;
@@ -835,14 +841,11 @@ void PerlexPlugin::update_discord_rpc() {
     } else if (!addr.empty() && setting_bool("discord_rpc", "Show IP", true)) {
         if (lower_addr.find("hive") != std::string::npos) {
             d.state = "Hive Network";
-            d.smallImage = "hivemc";
             d.smallText = "Hive Games";
         } else if (lower_addr.find("cubecraft") != std::string::npos) {
             d.state = "Cubecraft Network";
-            d.smallImage = "ccmc";
         } else if (lower_addr.find("zeqa") != std::string::npos) {
             d.state = "Zeqa Network";
-            d.smallImage = "zeqamc";
         } else {
             d.state = "Playing " + addr;
         }
@@ -850,6 +853,77 @@ void PerlexPlugin::update_discord_rpc() {
         d.state = net_connected_ ? "In World" : "In Menus";
     }
     (void)perlin::api::discord_presence_set(d);
+}
+
+void PerlexPlugin::check_for_updates() {
+    if (update_checking_)
+        return;
+    update_checking_ = true;
+    update_status_ = "Checking...";
+    perlin::net::Request req;
+    req.method = "GET";
+    req.url = "https://api.github.com/repos/jash1an/perlex/releases/latest";
+    req.headers.push_back({"User-Agent", "Perlex/0.2.0"});
+    req.headers.push_back({"Accept", "application/vnd.github+json"});
+    auto r = perlin::net::send(req, [this](const perlin::net::Response& resp) {
+        update_checking_ = false;
+        if (resp.status != 200 || resp.body.empty()) {
+            update_status_ = "Check failed";
+            return;
+        }
+        std::string body(resp.body.begin(), resp.body.end());
+        auto extract = [&](std::string_view key) -> std::string {
+            std::string pat = "\"" + std::string(key) + "\"";
+            size_t p = body.find(pat);
+            if (p == std::string::npos) return {};
+            p = body.find(':', p + pat.size());
+            if (p == std::string::npos) return {};
+            p = body.find('"', p + 1);
+            if (p == std::string::npos) return {};
+            size_t q = body.find('"', p + 1);
+            if (q == std::string::npos) return {};
+            return body.substr(p + 1, q - p - 1);
+        };
+        std::string tag = extract("tag_name");
+        if (tag.empty()) {
+            update_status_ = "Up to date";
+            return;
+        }
+        std::string url = extract("html_url");
+        if (!url.empty())
+            update_url_ = url;
+        auto parse_ver = [](std::string_view s) {
+            if (!s.empty() && (s[0] == 'v' || s[0] == 'V'))
+                s.remove_prefix(1);
+            int parts[3] = {0, 0, 0};
+            int idx = 0;
+            for (char c : s) {
+                if (c >= '0' && c <= '9') {
+                    if (idx < 3) parts[idx] = parts[idx] * 10 + (c - '0');
+                } else if (c == '.') {
+                    if (++idx >= 3) break;
+                } else {
+                    break;
+                }
+            }
+            return std::tuple<int, int, int>{parts[0], parts[1], parts[2]};
+        };
+        const auto cur = parse_ver("0.2.0");
+        const auto latest = parse_ver(tag);
+        if (latest > cur) {
+            update_available_ = true;
+            update_version_ = tag;
+            update_status_ = "Update " + tag + " available";
+            push_toast("Update " + tag + " available!");
+        } else {
+            update_available_ = false;
+            update_status_ = "Up to date (0.2.0)";
+        }
+    });
+    if (!r) {
+        update_checking_ = false;
+        update_status_ = "Network unavailable";
+    }
 }
 
 void PerlexPlugin::save_config() {

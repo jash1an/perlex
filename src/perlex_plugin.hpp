@@ -96,6 +96,7 @@ public:
     void draw_snowfall_hud(ui::Canvas& g) ;
     void draw_smooth_hotbar_hud(ui::Canvas& g) ;
     void update_discord_rpc() ;
+    void check_for_updates() ;
     void save_config() ;
     void load_config() ;
     static std::string_view facing_dir(float yaw) ;
@@ -410,6 +411,8 @@ private:
         std::string text;
     };
     std::vector<HudTextRun> hud_text_queue_;
+    uint64_t last_hud_hash_ = 0;
+    bool hud_text_submitted_ = false;
     std::optional<gfx::Texture> custom_bg_tex_;
     std::string loaded_bg_path_;
     std::vector<std::string> custom_bg_files_;
@@ -438,6 +441,11 @@ private:
     struct Snowflake { float x, y, speed, size; };
     std::vector<Snowflake> snow_;
     std::vector<std::string> installed_fonts_{"AdwaitaSans (Default)", "AdwaitaMono", "JetBrainsMono", "Minecraft"};
+    bool update_checking_ = false;
+    bool update_available_ = false;
+    std::string update_version_;
+    std::string update_url_ = "https://github.com/jash1an/perlex/releases/latest";
+    std::string update_status_;
 };
 
 } // namespace perlex

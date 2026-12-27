@@ -634,13 +634,21 @@ void PerlexPlugin::hud_draw_text(ui::Canvas& g, std::string_view id, float x, fl
 void PerlexPlugin::render_hud_gfx_text_layer() {
     if (!in_game_hud_allowed() || !atlas_) {
         hud_text_queue_.clear();
-        (void)gfx::clear("hud:perlex_text");
+        if (hud_text_submitted_) {
+            (void)gfx::clear("hud:perlex_text");
+            hud_text_submitted_ = false;
+            last_hud_hash_ = 0;
+        }
         return;
     }
     auto disp = gfx::display();
     if (!disp || !disp->inGame) {
         hud_text_queue_.clear();
-        (void)gfx::clear("hud:perlex_text");
+        if (hud_text_submitted_) {
+            (void)gfx::clear("hud:perlex_text");
+            hud_text_submitted_ = false;
+            last_hud_hash_ = 0;
+        }
         return;
     }
     if (hud_text_queue_.empty()) {
@@ -651,18 +659,39 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
                 break;
             }
         }
-        if (!any_non_mc)
+        if (!any_non_mc && hud_text_submitted_) {
             (void)gfx::clear("hud:perlex_text");
+            hud_text_submitted_ = false;
+            last_hud_hash_ = 0;
+        }
         return;
-    }
-    if (auto ss = perlin::api::screen()) {
-        gui_scale_ = std::max(1, ss->guiScale);
     }
     const float sw = static_cast<float>(disp->width);
     const float sh = static_cast<float>(disp->height);
     const float s = (hud_canvas_w_ > 1.0f) ? (sw / hud_canvas_w_)
                                            : static_cast<float>(std::max(1, gui_scale_));
     gfx_scale_ = s;
+
+    // Skip rebuilding & submitting vertices when the HUD text layer is identical to the last frame
+    uint64_t h = 14695981039346656037ull;
+    auto mix = [&](uint64_t v) { h ^= v; h *= 1099511628211ull; };
+    mix(static_cast<uint64_t>(disp->width));
+    mix(static_cast<uint64_t>(disp->height));
+    mix(hud_text_queue_.size());
+    for (const auto& run : hud_text_queue_) {
+        mix(static_cast<uint64_t>(std::lround(run.x * 10.0f)));
+        mix(static_cast<uint64_t>(std::lround(run.y * 10.0f)));
+        mix(static_cast<uint64_t>(std::lround(run.px_sz * 10.0f)));
+        mix(gfx::rgba8(run.col.r, run.col.g, run.col.b, run.col.a));
+        mix(static_cast<uint64_t>(run.font_id) | (static_cast<uint64_t>(run.shadow) << 16));
+        for (unsigned char ch : run.text) mix(ch);
+    }
+    if (hud_text_submitted_ && h == last_hud_hash_) {
+        hud_text_queue_.clear();
+        return;
+    }
+    last_hud_hash_ = h;
+    hud_text_submitted_ = true;
 
     hud_dl_.clear();
     uint32_t cur_tex = atlas_.id();
