@@ -373,6 +373,10 @@ private:
     bool drag_moved_ = false;
     float drag_start_x_ = 0.0f;
     float drag_start_y_ = 0.0f;
+    double touch_press_time_ = -1.0;
+    bool touch_long_press_fired_ = false;
+    bool touch_scrolling_grid_ = false;
+    float touch_scroll_start_val_ = 0.0f;
     int resize_corner_ = -1;
     float resize_anchor_x_ = 0.0f;
     float resize_anchor_y_ = 0.0f;

@@ -7,6 +7,16 @@ endif()
 
 include("${PERLIN_API_DIR}/cmake/PerlinApi.cmake")
 
+option(PERLEX_ANDROID "Build the Android/mobile touch-first variant (perlex-android.perlinmod)" OFF)
+
+if(PERLEX_ANDROID)
+    set(PERLEX_MOD_NAME "perlex-android")
+    set(PERLEX_MANIFEST "src/perlex_android.json")
+else()
+    set(PERLEX_MOD_NAME "perlex")
+    set(PERLEX_MANIFEST "src/perlex.json")
+endif()
+
 perlin_api_add_plugin(perlex
     SOURCES
         src/plugin.cpp
@@ -17,19 +27,22 @@ perlin_api_add_plugin(perlex
         src/ui/gfx_helpers.cpp
         src/ui/menu.cpp
         src/modules/hud_render.cpp
-    MANIFEST src/perlex.json
-    OUTPUT_NAME perlex
+    MANIFEST ${PERLEX_MANIFEST}
+    OUTPUT_NAME ${PERLEX_MOD_NAME}
 )
 target_include_directories(perlex PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 target_compile_options(perlex PRIVATE -O3 -fno-exceptions -fno-rtti -Qunused-arguments)
+if(PERLEX_ANDROID)
+    target_compile_definitions(perlex PRIVATE PERLEX_ANDROID=1)
+endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_target(package_mod
     DEPENDS perlex
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/src/perlex.json" "$<TARGET_FILE_DIR:perlex>/perlex.json"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/${PERLEX_MANIFEST}" "$<TARGET_FILE_DIR:perlex>/${PERLEX_MOD_NAME}.json"
     COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:perlex>/assets"
-    COMMAND ${Python3_EXECUTABLE} -c "import zipfile, pathlib; out=pathlib.Path('$<TARGET_FILE_DIR:perlex>/perlex.perlinmod'); z=zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED); root=pathlib.Path('$<TARGET_FILE_DIR:perlex>'); [z.write(p, p.relative_to(root)) for p in [root/'perlex.wasm', root/'perlex.json', *sorted((root/'assets').rglob('*'))] if p.is_file()]; z.close(); print('Packaged:', out)"
+    COMMAND ${Python3_EXECUTABLE} -c "import zipfile, pathlib; out=pathlib.Path('$<TARGET_FILE_DIR:perlex>/${PERLEX_MOD_NAME}.perlinmod'); z=zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED); root=pathlib.Path('$<TARGET_FILE_DIR:perlex>'); [z.write(p, p.relative_to(root)) for p in [root/'${PERLEX_MOD_NAME}.wasm', root/'${PERLEX_MOD_NAME}.json', *sorted((root/'assets').rglob('*'))] if p.is_file()]; z.close(); print('Packaged:', out)"
     WORKING_DIRECTORY "$<TARGET_FILE_DIR:perlex>"
-    COMMENT "Packaging perlex.perlinmod"
+    COMMENT "Packaging ${PERLEX_MOD_NAME}.perlinmod"
     VERBATIM
 )

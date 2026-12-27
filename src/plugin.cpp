@@ -171,6 +171,14 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         escape_consumed_ = false;
         (void)hooks::open_custom_screen("Perlex");
     }
+    if (menu_open_ && !menu_closing_ && mouse_down_ && !drag_moved_ && !touch_long_press_fired_ &&
+        touch_press_time_ >= 0.0 && (now_ - touch_press_time_) >= 0.55 &&
+        page_ == Page::Cards && !ctx_menu_open_ && dragging_slider_ < 0 &&
+        dragging_theme_slider_ < 0 && dragging_hud_ < 0 && dragging_rail_mod_ < 0 &&
+        !dragging_rail_scroll_) {
+        touch_long_press_fired_ = true;
+        handle_right_click(drag_start_x_, drag_start_y_);
+    }
     ++fps_accum_frames_;
     if (auto clk = perlin::api::clock()) {
         static int64_t last_fps_ms = 0;
@@ -1260,8 +1268,21 @@ void PerlexPlugin::onMouseMove(const abi::EventMouseMove& e) {
                    : static_cast<float>(std::max(1, gui_scale_));
     last_mx_ = e.x / sc;
     last_my_ = e.y / sc;
-    if (mouse_down_ && std::hypot(last_mx_ - drag_start_x_, last_my_ - drag_start_y_) > 3.0f)
+    const float dy = last_my_ - drag_start_y_;
+    const float dx = last_mx_ - drag_start_x_;
+    if (mouse_down_ && std::hypot(dx, dy) > 3.0f)
         drag_moved_ = true;
+    if (mouse_down_ && !menu_closing_ && page_ == Page::Cards && !ctx_menu_open_ &&
+        !touch_long_press_fired_ && dragging_slider_ < 0 && dragging_theme_slider_ < 0 &&
+        dragging_hud_ < 0 && dragging_rail_mod_ < 0 && !dragging_rail_scroll_ &&
+        grid_max_scroll_ > 1.0f) {
+        if (!touch_scrolling_grid_ && std::fabs(dy) > 8.0f && std::fabs(dy) > std::fabs(dx)) {
+            touch_scrolling_grid_ = true;
+        }
+        if (touch_scrolling_grid_) {
+            target_scroll_y_ = std::clamp(touch_scroll_start_val_ - dy, 0.0f, grid_max_scroll_);
+        }
+    }
 }
 
 bool PerlexPlugin::allow_cps_click(bool is_left) {
@@ -1342,8 +1363,15 @@ perlin::Flow PerlexPlugin::onMouseButton(const abi::EventMouseButton& e) {
             drag_moved_ = false;
             drag_start_x_ = mx;
             drag_start_y_ = my;
+            touch_press_time_ = now_;
+            touch_long_press_fired_ = false;
+            touch_scrolling_grid_ = false;
+            touch_scroll_start_val_ = target_scroll_y_;
             handle_click(mx, my);
         } else {
+            touch_press_time_ = -1.0;
+            touch_long_press_fired_ = false;
+            touch_scrolling_grid_ = false;
             bool moved = drag_moved_ || (std::hypot(mx - drag_start_x_, my - drag_start_y_) > 3.0f);
             if (dragging_rail_mod_ >= 0 && dragging_rail_mod_ < static_cast<int>(modules_.size())) {
                 bool on_canvas = theme_cfg_.behavior.rail_right ? (mx < last_gw_ - 34.0f) : (mx > 34.0f);

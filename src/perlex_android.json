@@ -1,0 +1,24 @@
+{
+  "id": "perlex-android",
+  "name": "Perlex Android",
+  "description": "Perlex Client (Android/Mobile): touch-first HUD, visuals, input and server tools. Use /perlex to open it.",
+  "author": "Perlex contributors",
+  "version": "0.2.1",
+  "icon": "assets/logos/perlex_logo_512.png",
+  "website": "https://github.com/jash1an/perlex",
+  "target": ["client"],
+  "api_revision": 15,
+  "permissions": [
+    "hud",
+    "ui",
+    "input",
+    "control",
+    "camera",
+    "world_read",
+    "entities",
+    "storage",
+    "chat",
+    "files",
+    "network"
+  ]
+}

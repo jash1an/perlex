@@ -46,11 +46,20 @@ std::vector<int> PerlexPlugin::filtered_modules() const {
 }
 
 Rect PerlexPlugin::modal_rect(int gw, int gh) const {
-    float w = std::min(static_cast<float>(gw) - 48.0f, 760.0f);
-    float h = std::min(static_cast<float>(gh) - 40.0f, 480.0f);
-    w = std::max(w, 320.0f);
-    h = std::max(h, 240.0f);
-    return {(static_cast<float>(gw) - w) * 0.5f, (static_cast<float>(gh) - h) * 0.5f, w, h};
+    const float gwf = static_cast<float>(gw);
+    const float ghf = static_cast<float>(gh);
+#ifdef PERLEX_ANDROID
+    const bool compact = true;
+#else
+    const bool compact = (gwf < 520.0f || ghf < 320.0f);
+#endif
+    const float pad_x = compact ? 12.0f : 48.0f;
+    const float pad_y = compact ? 12.0f : 40.0f;
+    float w = std::min(gwf - pad_x, 760.0f);
+    float h = std::min(ghf - pad_y, 480.0f);
+    w = std::max(w, std::min(gwf - 8.0f, 320.0f));
+    h = std::max(h, std::min(ghf - 8.0f, 240.0f));
+    return {(gwf - w) * 0.5f, (ghf - h) * 0.5f, w, h};
 }
 
 void PerlexPlugin::render_themed_box(float x, float y, float w, float h, float r, float thick, Rgba border, Rgba fill, bool active) {
@@ -907,10 +916,17 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
             else
                 main_items.push_back(idx);
         }
-        const int cols = (split_anim_ > 0.45f) ? 2 : 4;
-        const float gap = 3.5f;
+#ifdef PERLEX_ANDROID
+        const bool narrow_grid = true;
+#else
+        const bool narrow_grid = (list_w < 340.0f);
+#endif
+        const int cols = (split_anim_ > 0.45f)
+                             ? (list_w < 220.0f ? 1 : 2)
+                             : (list_w < 300.0f ? 2 : (list_w < 440.0f ? 3 : 4));
+        const float gap = narrow_grid ? 4.0f : 3.5f;
         const float card_w = (list_w - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols);
-        const float card_h = 24.5f;
+        const float card_h = narrow_grid ? 28.0f : 24.5f;
         auto rows_for = [&](size_t n) -> int { return n == 0 ? 0 : static_cast<int>((n + cols - 1) / cols); };
         const float pinned_hdr_h = pinned_items.empty() ? 0.0f : 14.0f;
         const float pinned_h = pinned_items.empty() ? 0.0f : (pinned_hdr_h + rows_for(pinned_items.size()) * (card_h + gap) + 4.0f);

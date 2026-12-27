@@ -1,0 +1,67 @@
+name: Build Perlex
+
+on:
+  push:
+    branches: ["master", "main", "android/*", "controller/*"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build ${{ matrix.variant }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: desktop
+            android_flag: "OFF"
+            mod_name: perlex
+            build_dir: build/wasm32
+          - variant: android
+            android_flag: "ON"
+            mod_name: perlex-android
+            build_dir: build/wasm32-android
+
+    steps:
+      - name: Checkout Perlex
+        uses: actions/checkout@v4
+
+      - name: Checkout perlin-api
+        uses: actions/checkout@v4
+        with:
+          repository: theperlinproject/perlin-api
+          path: deps/perlin-api
+
+      - name: Cache wasi-sdk
+        id: cache-wasi
+        uses: actions/cache@v4
+        with:
+          path: deps/wasi-sdk
+          key: wasi-sdk-24.0-x86_64-linux
+
+      - name: Install wasi-sdk
+        if: steps.cache-wasi.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p deps/wasi-sdk
+          curl -fsSL https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sdk-24.0-x86_64-linux.tar.gz \
+            | tar -xz --strip-components=1 -C deps/wasi-sdk
+
+      - name: Configure (${{ matrix.variant }})
+        env:
+          CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+        run: |
+          cmake -S . -B "${{ matrix.build_dir }}" \
+            -DCMAKE_TOOLCHAIN_FILE="$PWD/deps/wasi-sdk/share/cmake/wasi-sdk.cmake" \
+            -DPERLIN_API_DIR="$PWD/deps/perlin-api" \
+            -DPERLEX_ANDROID="${{ matrix.android_flag }}"
+
+      - name: Build (${{ matrix.variant }})
+        run: cmake --build "${{ matrix.build_dir }}" --target package_mod -j$(nproc)
+
+      - name: Upload ${{ matrix.mod_name }}.perlinmod
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.mod_name }}
+          path: ${{ matrix.build_dir }}/${{ matrix.mod_name }}.perlinmod
