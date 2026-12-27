@@ -529,8 +529,8 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
                 if (sub_lbl.empty()) {
                     gfx_text(kx + kw * 0.5f, ky + (kh - 7.0f * ksc) * 0.5f, label, 7.6f * ksc, tc_idle, ui::Align::Center, fid);
                 } else {
-                    gfx_text(kx + kw * 0.5f, ky + kh * 0.22f, label, 7.2f * ksc, tc_idle, ui::Align::Center, fid);
-                    gfx_text(kx + kw * 0.5f, ky + kh * 0.58f, sub_lbl, 5.5f * ksc, tc_idle.with_alpha(210), ui::Align::Center, fid);
+                    gfx_text(kx + kw * 0.5f, ky + kh * 0.16f, label, 6.8f * ksc, tc_idle, ui::Align::Center, fid);
+                    gfx_text(kx + kw * 0.5f, ky + kh * 0.58f, sub_lbl, 5.2f * ksc, tc_idle.with_alpha(210), ui::Align::Center, fid);
                 }
             };
             draw_k(wr.x + ksz + gap, wr.y, ksz, ksz, setting_text("keystrokes", "W Key", "W"), {});
@@ -544,7 +544,7 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
                 bool show_cps = setting_bool("keystrokes", "Show CPS", true);
                 std::string lcps = show_cps ? replace_tok(setting_text("keystrokes", "LMB CPS Text", "{value} CPS"), "{value}", std::to_string(lmb_clicks_.size())) : std::string();
                 std::string rcps = show_cps ? replace_tok(setting_text("keystrokes", "RMB CPS Text", "{value} CPS"), "{value}", std::to_string(rmb_clicks_.size())) : std::string();
-                float mh = (show_cps ? 22.0f : 18.0f) * ksc;
+                float mh = (show_cps ? 24.0f : 18.0f) * ksc;
                 draw_k(wr.x, cy, mw, mh, setting_text("keystrokes", "LMB Text", "LMB"), lcps);
                 draw_k(wr.x + mw + gap, cy, mw, mh, setting_text("keystrokes", "RMB Text", "RMB"), rcps);
                 cy += mh + gap;
