@@ -956,6 +956,16 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     gfx_rounded_box(reset_all_r.x, reset_all_r.y, reset_all_r.w, reset_all_r.h, 4.0f, 1.0f, pal::border_subtle,
                     reset_all_r.contains(last_mx_, last_my_) ? pal::bg_card_hover : pal::bg_card);
     gfx_text(reset_all_r.x + reset_all_r.w * 0.5f, reset_all_r.y + 2.5f, "Reset", 8.0f, pal::text_muted, ui::Align::Center, mf);
+    if (update_available_) {
+        std::string ulbl = update_version_.empty() ? "Update" : ("Update " + update_version_);
+        float uw = std::max(46.0f, gfx_text_width(ulbl, 7.6f, mf) + 12.0f);
+        Rect upd_tab_r{reset_all_r.x - uw - 4.0f, cat_y, uw, 14.0f};
+        hit_regions_.push_back({HitKind::UpdateNow, 0, 0, upd_tab_r});
+        render_themed_box(upd_tab_r.x, upd_tab_r.y, upd_tab_r.w, upd_tab_r.h, 4.0f, 1.0f,
+                          pal::accent, upd_tab_r.contains(last_mx_, last_my_) ? pal::accent : theme_cfg_.palette.toggle_on, true);
+        gfx_text(upd_tab_r.x + upd_tab_r.w * 0.5f, upd_tab_r.y + 2.5f, ulbl, 7.6f,
+                 upd_tab_r.contains(last_mx_, last_my_) ? pal::bg_obsidian : pal::text_primary, ui::Align::Center, mf);
+    }
 
     // 3. Split Area: Floating Body Container + Smooth Slide-Out Settings Inspector
     const float footer_h = 0.0f;
