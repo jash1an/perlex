@@ -1227,6 +1227,7 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
 
         for (size_t i = 0; i < m.settings.size(); ++i) {
             const auto& s = m.settings[i];
+            if (m.id == "crosshair" && s.name == "Bitmap") continue;
             if (focus_setting_idx_ == static_cast<int>(i) && insp_open_) {
                 float row_h = (s.kind == SettingKind::Text) ? 28.0f : (s.kind == SettingKind::Float ? 26.0f : 16.0f);
                 gfx_rounded_rect(dx + 5.0f, sy - 2.0f, insp_w - 10.0f, row_h, 3.0f, pal::accent.with_alpha(30));
@@ -1324,6 +1325,45 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
                 render_slider_knob(dx + 10.0f, track_y - 1.0f, track_w, 6.0f, t, pal::bg_input, pal::accent, pal::text_primary);
                 sy += 24.0f;
             }
+        }
+        if (m.id == "crosshair" && setting_choice("crosshair", "Style", 0) == 5) {
+            const float g_sz = std::min(insp_w - 20.0f, 105.0f);
+            const float gx0 = dx + (insp_w - g_sz) * 0.5f;
+            const float gy0 = sy + 2.0f;
+            const float cell = g_sz / static_cast<float>(kCrosshairGrid);
+            ch_grid_rect_ = {gx0, gy0, g_sz, g_sz};
+            gfx_rounded_box(gx0 - 1.0f, gy0 - 1.0f, g_sz + 2.0f, g_sz + 2.0f, 2.0f, 1.0f, pal::border_subtle, pal::bg_input);
+            std::string& bmp = crosshair_bitmap_mut();
+            const int mid = kCrosshairGrid / 2;
+            for (int gy = 0; gy < kCrosshairGrid; ++gy) {
+                for (int gx = 0; gx < kCrosshairGrid; ++gx) {
+                    const float px = gx0 + gx * cell;
+                    const float py = gy0 + gy * cell;
+                    const bool on = (bmp[gy * kCrosshairGrid + gx] == '1');
+                    if (on)
+                        gfx_rect(px + 0.5f, py + 0.5f, cell - 1.0f, cell - 1.0f, pal::accent);
+                    else if (gx == mid || gy == mid)
+                        gfx_rect(px + 0.5f, py + 0.5f, cell - 1.0f, cell - 1.0f, pal::bg_lift.with_alpha(90));
+                }
+            }
+            if (insp_open_ && gy0 + g_sz >= sy_top - 10.0f && gy0 <= sy_bot)
+                hit_regions_.push_back({HitKind::CrosshairPixel, insp_idx, 0, ch_grid_rect_});
+            sy = gy0 + g_sz + 6.0f;
+            const float bw = (insp_w - 29.0f) * 0.25f;
+            const float bx0 = dx + 10.0f;
+            auto draw_ch_btn = [&](int k, float bx, std::string_view lbl, bool act, HitKind hk) {
+                Rect r{bx, sy, bw, 13.0f};
+                if (insp_open_ && sy >= sy_top - 10.0f && sy <= sy_bot)
+                    hit_regions_.push_back({hk, 0, k, r});
+                gfx_rounded_box(r.x, r.y, r.w, r.h, 3.0f, 1.0f, act ? pal::accent : pal::border_subtle,
+                                act ? theme_cfg_.palette.toggle_on : pal::bg_card);
+                gfx_text(r.x + r.w * 0.5f, r.y + 2.5f, lbl, 6.5f, act ? pal::text_primary : pal::text_muted, ui::Align::Center, mf);
+            };
+            draw_ch_btn(0, bx0, "SymX", ch_sym_x_, HitKind::CrosshairSymX);
+            draw_ch_btn(1, bx0 + (bw + 3.0f), "SymY", ch_sym_y_, HitKind::CrosshairSymY);
+            draw_ch_btn(2, bx0 + (bw + 3.0f) * 2.0f, "Erase", ch_erase_, HitKind::CrosshairErase);
+            draw_ch_btn(3, bx0 + (bw + 3.0f) * 3.0f, "Clear", false, HitKind::CrosshairClear);
+            sy += 19.0f;
         }
         insp_max_scroll_ = std::max(0.0f, (sy + insp_scroll_) - sy_bot);
 
@@ -2500,6 +2540,27 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 return;
             case HitKind::UpdateLater:
                 update_dismissed_ = true;
+                return;
+            case HitKind::CrosshairPixel: {
+                const float cell = ch_grid_rect_.w / static_cast<float>(kCrosshairGrid);
+                int gx = std::clamp(static_cast<int>((mx - ch_grid_rect_.x) / cell), 0, kCrosshairGrid - 1);
+                int gy = std::clamp(static_cast<int>((my - ch_grid_rect_.y) / cell), 0, kCrosshairGrid - 1);
+                ch_drawing_ = true;
+                apply_crosshair_pixel(gx, gy, ch_erase_);
+                return;
+            }
+            case HitKind::CrosshairSymX:
+                ch_sym_x_ = !ch_sym_x_;
+                return;
+            case HitKind::CrosshairSymY:
+                ch_sym_y_ = !ch_sym_y_;
+                return;
+            case HitKind::CrosshairErase:
+                ch_erase_ = !ch_erase_;
+                return;
+            case HitKind::CrosshairClear:
+                crosshair_bitmap_mut().assign(kCrosshairGrid * kCrosshairGrid, '0');
+                save_config();
                 return;
         }
     }

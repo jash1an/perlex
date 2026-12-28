@@ -1456,6 +1456,12 @@ void PerlexPlugin::onMouseMove(const abi::EventMouseMove& e) {
     last_my_ = ny;
     const float dy = last_my_ - drag_start_y_;
     const float dx = last_mx_ - drag_start_x_;
+    if (mouse_down_ && ch_drawing_ && ch_grid_rect_.contains(last_mx_, last_my_)) {
+        const float cell = ch_grid_rect_.w / static_cast<float>(kCrosshairGrid);
+        int gx = std::clamp(static_cast<int>((last_mx_ - ch_grid_rect_.x) / cell), 0, kCrosshairGrid - 1);
+        int gy = std::clamp(static_cast<int>((last_my_ - ch_grid_rect_.y) / cell), 0, kCrosshairGrid - 1);
+        apply_crosshair_pixel(gx, gy, ch_erase_);
+    }
     if (mouse_down_ && std::hypot(dx, dy) > 3.0f)
         drag_moved_ = true;
     if (mouse_down_ && !menu_closing_ && page_ == Page::Cards && !ctx_menu_open_ &&
@@ -1600,9 +1606,10 @@ perlin::Flow PerlexPlugin::onMouseButton(const abi::EventMouseButton& e) {
                     target_insp_scroll_ = 0.0f;
                 }
             }
-            if (resize_corner_ >= 0 || dragging_theme_slider_ >= 0 || dragging_slider_ >= 0) {
+            if (resize_corner_ >= 0 || dragging_theme_slider_ >= 0 || dragging_slider_ >= 0 || ch_drawing_) {
                 save_config();
             }
+            ch_drawing_ = false;
             resize_corner_ = -1;
             dragging_hud_ = -1;
             dragging_rail_scroll_ = false;
@@ -1864,6 +1871,48 @@ std::string* PerlexPlugin::active_text_buf() {
     if (editing_slider_mod_ >= 0 && editing_slider_idx_ >= 0) return &slider_buf_;
     if (search_focused_) return &search_;
     return nullptr;
+}
+
+std::string& PerlexPlugin::crosshair_bitmap_mut() {
+    static std::string fallback;
+    auto* m = find_module_mut("crosshair");
+    if (!m) {
+        if (fallback.size() != static_cast<size_t>(kCrosshairGrid * kCrosshairGrid))
+            fallback.assign(kCrosshairGrid * kCrosshairGrid, '0');
+        return fallback;
+    }
+    for (auto& s : m->settings) {
+        if (s.name == "Bitmap") {
+            const size_t total = static_cast<size_t>(kCrosshairGrid * kCrosshairGrid);
+            if (s.sval.size() != total) {
+                s.sval.assign(total, '0');
+                const int mid = kCrosshairGrid / 2;
+                for (int d = 2; d <= 5; ++d) {
+                    s.sval[mid * kCrosshairGrid + (mid - d)] = '1';
+                    s.sval[mid * kCrosshairGrid + (mid + d)] = '1';
+                    s.sval[(mid - d) * kCrosshairGrid + mid] = '1';
+                    s.sval[(mid + d) * kCrosshairGrid + mid] = '1';
+                }
+            }
+            return s.sval;
+        }
+    }
+    if (fallback.size() != static_cast<size_t>(kCrosshairGrid * kCrosshairGrid))
+        fallback.assign(kCrosshairGrid * kCrosshairGrid, '0');
+    return fallback;
+}
+
+void PerlexPlugin::apply_crosshair_pixel(int gx, int gy, bool erase) {
+    if (gx < 0 || gy < 0 || gx >= kCrosshairGrid || gy >= kCrosshairGrid)
+        return;
+    std::string& bmp = crosshair_bitmap_mut();
+    const char val = erase ? '0' : '1';
+    const int mx = (kCrosshairGrid - 1) - gx;
+    const int my = (kCrosshairGrid - 1) - gy;
+    bmp[gy * kCrosshairGrid + gx] = val;
+    if (ch_sym_x_) bmp[gy * kCrosshairGrid + mx] = val;
+    if (ch_sym_y_) bmp[my * kCrosshairGrid + gx] = val;
+    if (ch_sym_x_ && ch_sym_y_) bmp[my * kCrosshairGrid + mx] = val;
 }
 
 Rgba PerlexPlugin::lerp_rgba(Rgba a, Rgba b, float t) {

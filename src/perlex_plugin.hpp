@@ -458,6 +458,14 @@ private:
     bool update_available_ = false;
     bool update_dismissed_ = false;
     float update_popup_anim_ = 0.0f;
+    static constexpr int kCrosshairGrid = 15;
+    bool ch_sym_x_ = true;
+    bool ch_sym_y_ = true;
+    bool ch_erase_ = false;
+    bool ch_drawing_ = false;
+    Rect ch_grid_rect_{};
+    std::string& crosshair_bitmap_mut();
+    void apply_crosshair_pixel(int gx, int gy, bool erase);
     std::string update_version_;
     std::string update_url_ = "https://github.com/jash1an/perlex/releases/latest";
     std::string update_status_;

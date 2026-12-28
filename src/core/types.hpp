@@ -194,7 +194,8 @@ enum class HitKind : uint8_t {
     MenuFontCycle, ImportFontOpen, ImportFontPick, ImportFontPathEdit, ImportFontClose, ResizeModeToggle,
     SculptWidget, SculptCornerResize, SculptRailIcon, SculptRailToggleSide, SculptCtxItem, SculptCloseInline, SculptHelpToggle,
     ScanFonts, ModFontStep, MenuBindCapture, HudResize, HudScaleStep, HudSnap, HudGrid, HudDone,
-    UpdateNow, UpdateLater
+    UpdateNow, UpdateLater,
+    CrosshairPixel, CrosshairSymX, CrosshairSymY, CrosshairErase, CrosshairClear
 };
 struct HitRegion {
     HitKind kind;

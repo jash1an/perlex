@@ -1457,6 +1457,29 @@ void PerlexPlugin::draw_crosshair_hud(ui::Canvas& g) {
         stroke(cx - gap - sz, cy, cx - gap, cy);
         stroke(cx + gap, cy, cx + gap + sz, cy);
         stroke(cx, cy + gap, cx, cy + gap + sz);
+    } else if (style == 5) { // Custom freehand 15x15 bitmap
+        std::string bmp = setting_text("crosshair", "Bitmap", "");
+        if (bmp.size() == static_cast<size_t>(kCrosshairGrid * kCrosshairGrid)) {
+            const float px = std::max(1.0f, th * 0.8f);
+            const float half = static_cast<float>(kCrosshairGrid) * 0.5f * px;
+            if (outline) {
+                for (int gy = 0; gy < kCrosshairGrid; ++gy) {
+                    for (int gx = 0; gx < kCrosshairGrid; ++gx) {
+                        if (bmp[gy * kCrosshairGrid + gx] == '1') {
+                            g.rect(cx - half + gx * px - 0.75f, cy - half + gy * px - 0.75f,
+                                   px + 1.5f, px + 1.5f, Rgba{0, 0, 0, col.a});
+                        }
+                    }
+                }
+            }
+            for (int gy = 0; gy < kCrosshairGrid; ++gy) {
+                for (int gx = 0; gx < kCrosshairGrid; ++gx) {
+                    if (bmp[gy * kCrosshairGrid + gx] == '1') {
+                        g.rect(cx - half + gx * px, cy - half + gy * px, px, px, col);
+                    }
+                }
+            }
+        }
     } else { // Plus
         stroke(cx - gap - sz, cy, cx - gap, cy);
         stroke(cx + gap, cy, cx + gap + sz, cy);
