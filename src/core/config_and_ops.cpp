@@ -917,7 +917,7 @@ void PerlexPlugin::check_for_updates() {
             push_toast("Update " + tag + " available!");
         } else {
             update_available_ = false;
-            update_status_ = "Up to date (0.2.0)";
+            update_status_ = "Up to date (0.2.3)";
         }
     });
     if (!r) {
