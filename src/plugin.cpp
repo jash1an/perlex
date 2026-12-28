@@ -353,9 +353,21 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         crosshair_on_entity_ = false;
     }
 
-    // Poll hitbox / entity_counter / tnt_timer / opponent_reach entities (~30 Hz)
-    if ((is_enabled("hitbox") || is_enabled("entity_counter") || is_enabled("tnt_timer") || is_enabled("opponent_reach")) &&
-        (now_ - last_ent_poll_ >= 0.033 || now_ < last_ent_poll_)) {
+    // Expire combo counter and reach display after their configured timers
+    if (is_enabled("combo") && combo_count_ != 0 &&
+        (now_ - last_attack_time_) >= setting_float("combo", "Reset (s)", 3.0f)) {
+        combo_count_ = 0;
+    }
+    if (is_enabled("reach_display") && last_reach_ > 0.0f &&
+        (now_ - last_reach_time_) >= setting_float("reach_display", "Hold (s)", 2.5f)) {
+        last_reach_ = 0.0f;
+    }
+
+    // Poll hitbox every frame (smooth tracking), other entity modules at ~30 Hz
+    const bool need_ents_fast = is_enabled("hitbox");
+    const bool need_ents_slow = is_enabled("entity_counter") || is_enabled("tnt_timer") || is_enabled("opponent_reach");
+    if ((need_ents_fast || need_ents_slow) &&
+        (need_ents_fast || now_ - last_ent_poll_ >= 0.033 || now_ < last_ent_poll_)) {
         last_ent_poll_ = now_;
         game::EntityQuery eq{};
         eq.radius = 64.0;
@@ -735,16 +747,23 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
 void PerlexPlugin::onInteract(const abi::EventInteract& e) {
     if (e.kind != abi::InteractKind::Attack)
         return;
+    if (e.entity == 0)
+        return;
     last_attack_time_ = now_;
     ++combo_count_;
-    if (e.entity != 0) {
+    {
         auto p = game::player();
         auto ent = game::entity(e.entity);
         if (p && ent) {
             Vec3 eye = game::eye_position(*p);
-            double dx = ent->x - eye.x;
-            double dy = ent->y - eye.y;
-            double dz = ent->z - eye.z;
+            auto [bw, bh] = entity_box_size(*ent);
+            double hw = bw * 0.5;
+            double cx = std::clamp(eye.x, ent->x - hw, ent->x + hw);
+            double cy = std::clamp(eye.y, ent->y, ent->y + bh);
+            double cz = std::clamp(eye.z, ent->z - hw, ent->z + hw);
+            double dx = cx - eye.x;
+            double dy = cy - eye.y;
+            double dz = cz - eye.z;
             last_reach_ = static_cast<float>(std::sqrt(dx * dx + dy * dy + dz * dz));
             last_reach_time_ = now_;
             if (is_enabled("damage_indicator")) {
@@ -776,9 +795,20 @@ void PerlexPlugin::onDamage(const abi::EventDamage&) {
     }
     if (is_enabled("opponent_reach")) {
         double best = 99.0;
+        const double phw = 0.3;
+        const double ph = 1.8;
         for (const auto& ent : nearby_ents_) {
             if (ent.isSelf || ent.isItem) continue;
-            double d = std::sqrt((ent.x - px_) * (ent.x - px_) + (ent.y - py_) * (ent.y - py_) + (ent.z - pz_) * (ent.z - pz_));
+            auto [bw, bh] = entity_box_size(ent);
+            (void)bw;
+            double ex = ent.x;
+            double ey = ent.y + bh * 0.85;
+            double ez = ent.z;
+            double cx = std::clamp(ex, px_ - phw, px_ + phw);
+            double cy = std::clamp(ey, py_, py_ + ph);
+            double cz = std::clamp(ez, pz_ - phw, pz_ + phw);
+            double dx = ex - cx, dy = ey - cy, dz = ez - cz;
+            double d = std::sqrt(dx * dx + dy * dy + dz * dz);
             if (d < best) best = d;
         }
         if (best < 12.0) last_opp_reach_ = static_cast<float>(best);
