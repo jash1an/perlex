@@ -455,6 +455,8 @@ private:
     std::vector<std::string> installed_fonts_{"AdwaitaSans (Default)", "AdwaitaMono", "JetBrainsMono", "Minecraft"};
     bool update_checking_ = false;
     bool update_available_ = false;
+    bool update_dismissed_ = false;
+    float update_popup_anim_ = 0.0f;
     std::string update_version_;
     std::string update_url_ = "https://github.com/jash1an/perlex/releases/latest";
     std::string update_status_;

@@ -6,6 +6,10 @@
   "version": "0.2.3",
   "icon": "assets/logos/perlex_logo_512.png",
   "website": "https://github.com/jash1an/perlex",
+  "update": {
+    "url": "https://api.github.com/repos/jash1an/perlex/releases/latest",
+    "asset": "perlex-android.perlinmod"
+  },
   "target": ["client"],
   "api_revision": 15,
   "permissions": [

@@ -193,7 +193,8 @@ enum class HitKind : uint8_t {
     CtxSlider, CtxBorderCycle, CtxToggle, CtxIconAlign,
     MenuFontCycle, ImportFontOpen, ImportFontPick, ImportFontPathEdit, ImportFontClose, ResizeModeToggle,
     SculptWidget, SculptCornerResize, SculptRailIcon, SculptRailToggleSide, SculptCtxItem, SculptCloseInline, SculptHelpToggle,
-    ScanFonts, ModFontStep, MenuBindCapture, HudResize, HudScaleStep, HudSnap, HudGrid, HudDone
+    ScanFonts, ModFontStep, MenuBindCapture, HudResize, HudScaleStep, HudSnap, HudGrid, HudDone,
+    UpdateNow, UpdateLater
 };
 struct HitRegion {
     HitKind kind;
