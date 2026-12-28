@@ -1329,11 +1329,16 @@ void PerlexPlugin::draw_pack_display_hud(ui::Canvas& g) {
     bool desc = setting_bool("pack_display", "Show Descriptions", false);
     std::vector<std::string> rows;
     for (const auto& p : cached_packs_) {
+        if (p.name.empty()) continue;
         rows.push_back((desc && p.server) ? (p.name + " [Server]") : p.name);
     }
     if (rows.empty()) rows.push_back("Default Resource Pack");
+    const int fid = module_font_id("pack_display");
     float max_w = m->hud.w * sc;
-    for (const auto& r : rows) max_w = std::max(max_w, ui::text_width(r, 0.76f * sc) + pad * 2.0f);
+    for (const auto& r : rows) {
+        float rw = (fid == 3 ? ui::text_width(r, 0.76f * sc) : gfx_text_width(r, 7.6f * sc, fid));
+        max_w = std::max(max_w, rw + pad * 2.0f + 4.0f * sc);
+    }
     float h = static_cast<float>(rows.size()) * 11.0f * sc + pad;
     draw_hud_box(g, "pack_display", m->hud.x, m->hud.y, max_w, h, true);
     Rgba tc = resolve_hud_color("pack_display", "Text Color", "Text Chroma", pal::text_primary);

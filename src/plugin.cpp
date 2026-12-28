@@ -625,7 +625,7 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
                 update_item_tracker_feed();
             }
         }
-        if (is_enabled("pack_display") && (cached_packs_.empty() || now_ - last_pack_check_ >= 3.0)) {
+        if (is_enabled("pack_display") && (last_pack_check_ < 0.0 || now_ - last_pack_check_ >= 3.0)) {
             last_pack_check_ = now_;
             if (auto rp = perlin::api::resource_packs())
                 cached_packs_ = std::move(rp->packs);
