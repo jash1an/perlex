@@ -7,11 +7,11 @@ endif()
 
 include("${PERLIN_API_DIR}/cmake/PerlinApi.cmake")
 
-option(PERLEX_ANDROID "Build the Android/mobile touch-first variant (perlex-android.perlinmod)" OFF)
+option(PERLEX_TOUCH "Build the Touch/mobile variant (perlex-touch.perlinmod)" OFF)
 
-if(PERLEX_ANDROID)
-    set(PERLEX_MOD_NAME "perlex-android")
-    set(PERLEX_MANIFEST "src/perlex_android.json")
+if(PERLEX_TOUCH)
+    set(PERLEX_MOD_NAME "perlex-touch")
+    set(PERLEX_MANIFEST "src/perlex_touch.json")
 else()
     set(PERLEX_MOD_NAME "perlex")
     set(PERLEX_MANIFEST "src/perlex.json")
@@ -32,8 +32,8 @@ perlin_api_add_plugin(perlex
 )
 target_include_directories(perlex PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
 target_compile_options(perlex PRIVATE -O3 -fno-exceptions -fno-rtti -Qunused-arguments)
-if(PERLEX_ANDROID)
-    target_compile_definitions(perlex PRIVATE PERLEX_ANDROID=1)
+if(PERLEX_TOUCH)
+    target_compile_definitions(perlex PRIVATE PERLEX_TOUCH=1)
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

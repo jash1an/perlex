@@ -48,7 +48,7 @@ std::vector<int> PerlexPlugin::filtered_modules() const {
 Rect PerlexPlugin::modal_rect(int gw, int gh) const {
     const float gwf = static_cast<float>(gw);
     const float ghf = static_cast<float>(gh);
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
     const bool compact = true;
 #else
     const bool compact = (gwf < 520.0f || ghf < 320.0f);
@@ -475,7 +475,7 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
         bool hov = wr.contains(last_mx_, last_my_);
 
         if (theme_cfg_.behavior.resize_corners) {
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
             const float hr_sz = 14.0f;
             const float hr_off = 7.0f;
             const float vis_sz = 6.5f;
@@ -629,7 +629,7 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
         gfx_icon(sx_p + 8.0f, sy_p + 7.0f, 11.0f, 11.0f, m.icon, pal::accent);
         gfx_text(sx_p + 23.0f, sy_p + 8.0f, gfx_truncate(m.name, sw - 84.0f, 8.5f, mf), 8.5f, pal::text_primary, ui::Align::Left, mf);
 
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
         Rect tog_r{sx_p + sw - 70.0f, sy_p + 5.0f, 26.0f, 14.0f};
         Rect rst_m{sx_p + sw - 40.0f, sy_p + 5.0f, 16.0f, 14.0f};
         Rect cls_m{sx_p + sw - 21.0f, sy_p + 5.0f, 16.0f, 14.0f};
@@ -857,7 +857,7 @@ void PerlexPlugin::render_modal_gfx(int gw_i, int gh_i) {
 void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     const int mf = active_menu_font_id();
     const float anim_sc = 0.96f + 0.04f * ui_alpha_;
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
     const float base_w = std::clamp((gw - 12.0f) * ui_scale_, std::min(gw - 8.0f, 300.0f), gw - 12.0f);
     const float base_h = std::clamp((gh - 12.0f) * ui_scale_, std::min(gh - 8.0f, 220.0f), gh - 12.0f);
 #else
@@ -912,7 +912,8 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         !import_font_input_focused_ && std::fmod(now_, 1.0) < 0.5) {
         size_t cpos = std::min(text_cursor_, search_.size());
         float cx = search_r.x + 17.0f + gfx_text_width(std::string_view(search_).substr(0, cpos), 8.5f, mf);
-        gfx_rect(cx, search_r.y + 3.0f, 1.0f, ctrl_h - 6.0f, pal::text_primary);
+        float max_cx = search_r.x + search_r.w - (search_.empty() ? 5.0f : (ctrl_h + 3.0f));
+        gfx_rect(std::min(cx, max_cx), search_r.y + 3.0f, 1.0f, ctrl_h - 6.0f, pal::text_primary);
     }
 
     hit_regions_.push_back({HitKind::NavPage, static_cast<int>(Page::Cards), 0, cards_r});
@@ -960,7 +961,7 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     const float footer_h = 0.0f;
     const float body_y = cat_y + 17.0f;
     const float body_h = std::max(140.0f, (top_y + total_h - footer_h) - body_y);
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
     slide_over_insp_ = true;
     const float insp_w = std::min(total_w - 16.0f, 190.0f * ui_scale_);
 #else
@@ -1016,7 +1017,7 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
             else
                 main_items.push_back(idx);
         }
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
         const bool narrow_grid = true;
 #else
         const bool narrow_grid = (list_w < 340.0f);
@@ -1063,7 +1064,7 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
 
             gfx_icon(cx + 12.0f, cy + 3.5f, 9.5f, 9.5f, m.icon, m.enabled ? pal::text_primary : pal::text_muted);
 
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
             Rect gear_r{cx + card_w - 18.0f, cy + 2.0f, 15.0f, 15.0f};
             gfx_rounded_rect(gear_r.x + 2.0f, gear_r.y + 2.0f, gear_r.w - 4.0f, gear_r.h - 4.0f, 2.5f,
                              sel ? pal::accent.with_alpha(55) : pal::bg_lift);
@@ -1172,7 +1173,7 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         gfx_text(dx + 32.0f, dy + 22.0f, cat_lbl, 8.0f, pal::text_muted, ui::Align::Left, mf);
 
         Rect itog_r{dx + insp_w - 52.0f, dy + 8.0f, 26.0f, 15.0f};
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
         Rect iclose_r{dx + insp_w - 22.0f, dy + 7.0f, 18.0f, 18.0f};
 #else
         Rect iclose_r{dx + insp_w - 19.0f, dy + 9.0f, 14.0f, 14.0f};
@@ -2091,6 +2092,8 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 return;
             case HitKind::SearchBox:
                 search_focused_ = true;
+                text_cursor_ = search_.size();
+                text_sel_start_ = text_cursor_;
                 return;
             case HitKind::SearchClear:
                 search_.clear();
@@ -2332,7 +2335,7 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 open_choice_idx_ = -1;
                 return;
             case HitKind::ModuleToggle:
-#ifdef PERLEX_ANDROID
+#ifdef PERLEX_TOUCH
                 if (page_ == Page::Cards && !(insp_open_ && insp_bounds_.contains(mx, my)) && !ctrl_down_) {
                     pending_card_toggle_ = hr.index;
                     return;

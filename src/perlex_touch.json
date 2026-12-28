@@ -1,14 +1,14 @@
 {
-  "id": "perlex-android",
-  "name": "Perlex Android",
-  "description": "Perlex Client (Android/Mobile): touch-first HUD, visuals, input and server tools. Use /perlex to open it.",
+  "id": "perlex-touch",
+  "name": "Perlex Touch",
+  "description": "Perlex Client (Touch/Mobile): touch-first HUD, visuals, input and server tools. Tap Pause -> Perlex or use /perlex to open it.",
   "author": "Perlex contributors",
   "version": "0.2.3",
   "icon": "assets/logos/perlex_logo_512.png",
   "website": "https://github.com/jash1an/perlex",
   "update": {
     "url": "https://api.github.com/repos/jash1an/perlex/releases/latest",
-    "asset": "perlex-android.perlinmod"
+    "asset": "perlex-touch.perlinmod"
   },
   "target": ["client"],
   "api_revision": 15,

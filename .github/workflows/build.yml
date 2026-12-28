@@ -16,13 +16,13 @@ jobs:
       matrix:
         include:
           - variant: desktop
-            android_flag: "OFF"
+            touch_flag: "OFF"
             mod_name: perlex
             build_dir: build/wasm32
-          - variant: android
-            android_flag: "ON"
-            mod_name: perlex-android
-            build_dir: build/wasm32-android
+          - variant: touch
+            touch_flag: "ON"
+            mod_name: perlex-touch
+            build_dir: build/wasm32-touch
 
     steps:
       - name: Checkout Perlex
@@ -55,7 +55,7 @@ jobs:
           cmake -S . -B "${{ matrix.build_dir }}" \
             -DCMAKE_TOOLCHAIN_FILE="$PWD/deps/wasi-sdk/share/cmake/wasi-sdk.cmake" \
             -DPERLIN_API_DIR="$PWD/deps/perlin-api" \
-            -DPERLEX_ANDROID="${{ matrix.android_flag }}"
+            -DPERLEX_TOUCH="${{ matrix.touch_flag }}"
 
       - name: Build (${{ matrix.variant }})
         run: cmake --build "${{ matrix.build_dir }}" --target package_mod -j$(nproc)
@@ -84,5 +84,5 @@ jobs:
         with:
           files: |
             dist/perlex/perlex.perlinmod
-            dist/perlex-android/perlex-android.perlinmod
+            dist/perlex-touch/perlex-touch.perlinmod
           generate_release_notes: true
