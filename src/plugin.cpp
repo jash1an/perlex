@@ -133,6 +133,15 @@ void PerlexPlugin::onEnable(Context& ctx) {
     ctx.hud<"about_diag">([this](ui::Canvas& g) { draw_about_diag_hud(g); });
 
     (void)hooks::register_pack("assets/pack", true);
+    (void)hooks::add_button(abi::ScreenButtonDef{
+        .screen = abi::Screen::Pause,
+        .id = "perlex.open",
+        .label = "Perlex",
+        .x = 8,
+        .y = 8,
+        .width = 76,
+        .height = 20,
+    });
     load_config();
     scan_custom_assets();
     theme_cfg_.apply_to_palette();
@@ -140,6 +149,7 @@ void PerlexPlugin::onEnable(Context& ctx) {
 }
 
 void PerlexPlugin::onDisable(Context&) {
+    (void)hooks::remove_button("perlex.open");
     (void)gfx::clear("hud:perlex_text");
     (void)perlin::api::hud_element_set({abi::HudElement::Crosshair, true, 0.0f, 0.0f});
     (void)perlin::api::world_mesh_clear("perlex_outline");
@@ -1652,6 +1662,11 @@ perlin::Flow PerlexPlugin::onMouseWheel(const abi::EventMouseWheel& e) {
         target_scroll_y_ = std::clamp(target_scroll_y_ + step, -16.0f, std::max(0.0f, grid_max_scroll_) + 16.0f);
     }
     return perlin::Flow::cancel;
+}
+
+void PerlexPlugin::onScreenButton(const abi::EventScreenButton& e) {
+    if (e.id == "perlex.open")
+        open_menu();
 }
 
 void PerlexPlugin::onScreenRender(const abi::EventScreenRender& e) {

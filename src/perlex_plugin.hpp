@@ -37,6 +37,7 @@ public:
     perlin::Flow onMouseButton(const abi::EventMouseButton& e) ;
     perlin::Flow onMouseWheel(const abi::EventMouseWheel& e) ;
     void onScreenRender(const abi::EventScreenRender& e) ;
+    void onScreenButton(const abi::EventScreenButton& e) ;
     std::string* active_text_buf() ;
     static Rgba lerp_rgba(Rgba a, Rgba b, float t) ;
     uint32_t col32(Rgba c) const;
