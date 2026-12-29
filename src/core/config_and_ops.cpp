@@ -184,6 +184,30 @@ void PerlexPlugin::apply_render_ops() {
             (void)perlin::api::client_fullbright_set(on);
         }
     }
+    // 1b. Glint Colorizer -> GlintOverride (0x10BB, rev24)
+    {
+        static bool was_glint = false;
+        if (is_enabled("glint_colorizer")) {
+            was_glint = true;
+            Rgba gc = setting_color("glint_colorizer", "Color", Rgba{168, 85, 247, 255});
+            if (setting_bool("glint_colorizer", "Chroma", false))
+                gc = hsv_to_rgb({std::fmod(static_cast<float>(now_) * 0.25f, 1.0f), 0.85f, 1.0f}, gc.a);
+            abi::GlintOverrideData gd{};
+            gd.enabled = true;
+            gd.color = pack_argb(gc);
+            gd.opacity = std::clamp(setting_float("glint_colorizer", "Opacity", 0.85f), 0.0f, 1.0f);
+            gd.speed = std::clamp(setting_float("glint_colorizer", "Speed", 1.0f), 0.0f, 10.0f);
+            gd.scale = std::clamp(setting_float("glint_colorizer", "Scale", 1.0f), 0.1f, 10.0f);
+            gd.applyItems = setting_bool("glint_colorizer", "Apply Items", true);
+            gd.applyArmor = setting_bool("glint_colorizer", "Apply Armor", true);
+            gd.texture = setting_text("glint_colorizer", "Custom Texture", "");
+            gd.ticks = 4;
+            (void)perlin::api::glint_override(gd);
+        } else if (was_glint) {
+            was_glint = false;
+            (void)perlin::api::glint_override(abi::GlintOverrideData{});
+        }
+    }
     // 2. Freelook -> CameraDetach (0x1600, rev2) + View Mode (Hold/Toggle via bind)
     {
         static bool was_freelook = false;
@@ -311,11 +335,57 @@ void PerlexPlugin::apply_render_ops() {
     }
     // 5. Block Outline -> BlockOutline (hide vanilla) + 3D WorldMesh (outline strips + overlay)
     {
+        struct BoxBounds {
+            double x0 = 0.0, y0 = 0.0, z0 = 0.0;
+            double x1 = 1.0, y1 = 1.0, z1 = 1.0;
+        };
+        auto match_block_box = [](std::string_view full_id) -> BoxBounds {
+            const auto colon = full_id.find(':');
+            const std::string_view id = (colon != std::string_view::npos) ? full_id.substr(colon + 1) : full_id;
+            auto has = [&](std::string_view sub) { return id.find(sub) != std::string_view::npos; };
+            if (id.empty()) return {};
+            if (has("trapdoor")) return {0.0, 0.0, 0.0, 1.0, 0.1875, 1.0};
+            if (has("double_slab") || has("double_wooden_slab") || has("double_stone_slab")) return {};
+            if (has("slab")) return {0.0, 0.0, 0.0, 1.0, 0.5, 1.0};
+            if (has("carpet")) return {0.0, 0.0, 0.0, 1.0, 0.0625, 1.0};
+            if (has("snow_layer") || id == "snow") return {0.0, 0.0, 0.0, 1.0, 0.125, 1.0};
+            if (has("pressure_plate")) return {0.0625, 0.0, 0.0625, 0.9375, 0.0625, 0.9375};
+            if (has("button")) return {0.3125, 0.0, 0.375, 0.6875, 0.125, 0.625};
+            if (has("repeater") || has("comparator")) return {0.0, 0.0, 0.0, 1.0, 0.125, 1.0};
+            if (has("daylight_detector")) return {0.0, 0.0, 0.0, 1.0, 0.375, 1.0};
+            if (has("enchanting_table") || has("enchantment_table")) return {0.0, 0.0, 0.0, 1.0, 0.75, 1.0};
+            if (has("end_portal_frame")) return {0.0, 0.0, 0.0, 1.0, 0.8125, 1.0};
+            if (has("campfire")) return {0.0, 0.0, 0.0, 1.0, 0.4375, 1.0};
+            if (has("stonecutter")) return {0.0, 0.0, 0.0, 1.0, 0.5625, 1.0};
+            if (id == "bed" || has("_bed")) return {0.0, 0.0, 0.0, 1.0, 0.5625, 1.0};
+            if (has("chest")) return {0.0625, 0.0, 0.0625, 0.9375, 0.875, 0.9375};
+            if (id == "cake" || has("_cake")) return {0.0625, 0.0, 0.0625, 0.9375, 0.5, 0.9375};
+            if (has("fence_gate")) return {0.0, 0.0, 0.375, 1.0, 1.0, 0.625};
+            if (has("fence")) return {0.375, 0.0, 0.375, 0.625, 1.0, 0.625};
+            if (has("wall") && !has("wall_sign") && !has("wall_torch") && !has("wall_banner") && !has("wall_hanging"))
+                return {0.25, 0.0, 0.25, 0.75, 1.0, 0.75};
+            if (has("glass_pane") || has("iron_bars")) return {0.4375, 0.0, 0.4375, 0.5625, 1.0, 0.5625};
+            if (has("lantern")) return {0.3125, 0.0, 0.3125, 0.6875, 0.5625, 0.6875};
+            if (has("torch")) return {0.4375, 0.0, 0.4375, 0.5625, 0.625, 0.5625};
+            if (has("flower_pot")) return {0.3125, 0.0, 0.3125, 0.6875, 0.375, 0.6875};
+            if (has("rail")) return {0.0, 0.0, 0.0, 1.0, 0.125, 1.0};
+            if (has("waterlily") || has("lily_pad")) return {0.0625, 0.0, 0.0625, 0.9375, 0.09375, 0.9375};
+            if (has("anvil")) return {0.125, 0.0, 0.0, 0.875, 1.0, 1.0};
+            if (has("flower") || has("poppy") || has("dandelion") || has("tulip") ||
+                has("orchid") || has("allium") || has("cornflower") || has("daisy") ||
+                has("sapling") || has("mushroom") || has("deadbush"))
+                return {0.25, 0.0, 0.25, 0.75, 0.625, 0.75};
+            return {};
+        };
+
         static bool was_bo_active = false;
         static bool has_outline_mesh = false;
         static bool has_overlay_mesh = false;
         const bool on = is_enabled("block_outline");
         const bool render_allowed = on && has_aim_block_ && current_screen_ == abi::Screen::None;
+        const BoxBounds shape = (render_allowed && setting_bool("block_outline", "Match Block Shape", true))
+                                    ? match_block_box(aim_block_name_)
+                                    : BoxBounds{};
         if (on) {
             abi::BlockOutlineData d;
             d.hidden = true;
@@ -346,9 +416,13 @@ void PerlexPlugin::apply_render_ops() {
             const double bx = static_cast<double>(aim_bx_);
             const double by = static_cast<double>(aim_by_);
             const double bz = static_cast<double>(aim_bz_);
-            const float w = std::clamp(setting_float("block_outline", "Outline Width", 0.015f), 0.002f, 0.2f);
-            const double lo = -0.0015;
-            const double hi = 1.0015;
+            const double w = static_cast<double>(std::clamp(setting_float("block_outline", "Outline Width", 0.015f), 0.002f, 0.2f));
+            constexpr double eps = 0.0015;
+            const double x0 = shape.x0 - eps, y0 = shape.y0 - eps, z0 = shape.z0 - eps;
+            const double x1 = shape.x1 + eps, y1 = shape.y1 + eps, z1 = shape.z1 + eps;
+            const double wx = std::min(w, (x1 - x0) * 0.45);
+            const double wy = std::min(w, (y1 - y0) * 0.45);
+            const double wz = std::min(w, (z1 - z0) * 0.45);
 
             std::vector<abi::MeshVertex> verts;
             verts.reserve(12 * 12);
@@ -358,45 +432,42 @@ void PerlexPlugin::apply_render_ops() {
                 return pack_argb(lerp_rgba(ocol, gcol, m));
             };
             auto add_face_strips = [&](double y_off, bool is_x_face, bool is_z_face, double fixed) {
+                uint32_t c0 = edge_color(0.0), c1 = edge_color(1.0);
                 if (is_x_face) {
-                    uint32_t c0 = edge_color(0.0), c1 = edge_color(1.0);
-                    // Bottom & top Z edges, front & back Y edges along fixed X plane
-                    push_mesh_quad(verts, bx + fixed, by + lo, bz + lo, c0, bx + fixed, by + lo + w, bz + lo, c0,
-                                   bx + fixed, by + lo + w, bz + hi, c1, bx + fixed, by + lo, bz + hi, c1);
-                    push_mesh_quad(verts, bx + fixed, by + hi - w, bz + lo, c0, bx + fixed, by + hi, bz + lo, c0,
-                                   bx + fixed, by + hi, bz + hi, c1, bx + fixed, by + hi - w, bz + hi, c1);
-                    push_mesh_quad(verts, bx + fixed, by + lo + w, bz + lo, c0, bx + fixed, by + hi - w, bz + lo, c0,
-                                   bx + fixed, by + hi - w, bz + lo + w, c0, bx + fixed, by + lo + w, bz + lo + w, c0);
-                    push_mesh_quad(verts, bx + fixed, by + lo + w, bz + hi - w, c1, bx + fixed, by + hi - w, bz + hi - w, c1,
-                                   bx + fixed, by + hi - w, bz + hi, c1, bx + fixed, by + lo + w, bz + hi, c1);
+                    push_mesh_quad(verts, bx + fixed, by + y0, bz + z0, c0, bx + fixed, by + y0 + wy, bz + z0, c0,
+                                   bx + fixed, by + y0 + wy, bz + z1, c1, bx + fixed, by + y0, bz + z1, c1);
+                    push_mesh_quad(verts, bx + fixed, by + y1 - wy, bz + z0, c0, bx + fixed, by + y1, bz + z0, c0,
+                                   bx + fixed, by + y1, bz + z1, c1, bx + fixed, by + y1 - wy, bz + z1, c1);
+                    push_mesh_quad(verts, bx + fixed, by + y0 + wy, bz + z0, c0, bx + fixed, by + y1 - wy, bz + z0, c0,
+                                   bx + fixed, by + y1 - wy, bz + z0 + wz, c0, bx + fixed, by + y0 + wy, bz + z0 + wz, c0);
+                    push_mesh_quad(verts, bx + fixed, by + y0 + wy, bz + z1 - wz, c1, bx + fixed, by + y1 - wy, bz + z1 - wz, c1,
+                                   bx + fixed, by + y1 - wy, bz + z1, c1, bx + fixed, by + y0 + wy, bz + z1, c1);
                 } else if (is_z_face) {
-                    uint32_t c0 = edge_color(0.0), c1 = edge_color(1.0);
-                    push_mesh_quad(verts, bx + lo, by + lo, bz + fixed, c0, bx + hi, by + lo, bz + fixed, c1,
-                                   bx + hi, by + lo + w, bz + fixed, c1, bx + lo, by + lo + w, bz + fixed, c0);
-                    push_mesh_quad(verts, bx + lo, by + hi - w, bz + fixed, c0, bx + hi, by + hi - w, bz + fixed, c1,
-                                   bx + hi, by + hi, bz + fixed, c1, bx + lo, by + hi, bz + fixed, c0);
-                    push_mesh_quad(verts, bx + lo, by + lo + w, bz + fixed, c0, bx + lo + w, by + lo + w, bz + fixed, c0,
-                                   bx + lo + w, by + hi - w, bz + fixed, c0, bx + lo, by + hi - w, bz + fixed, c0);
-                    push_mesh_quad(verts, bx + hi - w, by + lo + w, bz + fixed, c1, bx + hi, by + lo + w, bz + fixed, c1,
-                                   bx + hi, by + hi - w, bz + fixed, c1, bx + hi - w, by + hi - w, bz + fixed, c1);
+                    push_mesh_quad(verts, bx + x0, by + y0, bz + fixed, c0, bx + x1, by + y0, bz + fixed, c1,
+                                   bx + x1, by + y0 + wy, bz + fixed, c1, bx + x0, by + y0 + wy, bz + fixed, c0);
+                    push_mesh_quad(verts, bx + x0, by + y1 - wy, bz + fixed, c0, bx + x1, by + y1 - wy, bz + fixed, c1,
+                                   bx + x1, by + y1, bz + fixed, c1, bx + x0, by + y1, bz + fixed, c0);
+                    push_mesh_quad(verts, bx + x0, by + y0 + wy, bz + fixed, c0, bx + x0 + wx, by + y0 + wy, bz + fixed, c0,
+                                   bx + x0 + wx, by + y1 - wy, bz + fixed, c0, bx + x0, by + y1 - wy, bz + fixed, c0);
+                    push_mesh_quad(verts, bx + x1 - wx, by + y0 + wy, bz + fixed, c1, bx + x1, by + y0 + wy, bz + fixed, c1,
+                                   bx + x1, by + y1 - wy, bz + fixed, c1, bx + x1 - wx, by + y1 - wy, bz + fixed, c1);
                 } else {
-                    uint32_t c0 = edge_color(0.0), c1 = edge_color(1.0);
-                    push_mesh_quad(verts, bx + lo, by + y_off, bz + lo, c0, bx + hi, by + y_off, bz + lo, c1,
-                                   bx + hi, by + y_off, bz + lo + w, c1, bx + lo, by + y_off, bz + lo + w, c0);
-                    push_mesh_quad(verts, bx + lo, by + y_off, bz + hi - w, c0, bx + hi, by + y_off, bz + hi - w, c1,
-                                   bx + hi, by + y_off, bz + hi, c1, bx + lo, by + y_off, bz + hi, c0);
-                    push_mesh_quad(verts, bx + lo, by + y_off, bz + lo + w, c0, bx + lo + w, by + y_off, bz + lo + w, c0,
-                                   bx + lo + w, by + y_off, bz + hi - w, c0, bx + lo, by + y_off, bz + hi - w, c0);
-                    push_mesh_quad(verts, bx + hi - w, by + y_off, bz + lo + w, c1, bx + hi, by + y_off, bz + lo + w, c1,
-                                   bx + hi, by + y_off, bz + hi - w, c1, bx + hi - w, by + y_off, bz + hi - w, c1);
+                    push_mesh_quad(verts, bx + x0, by + y_off, bz + z0, c0, bx + x1, by + y_off, bz + z0, c1,
+                                   bx + x1, by + y_off, bz + z0 + wz, c1, bx + x0, by + y_off, bz + z0 + wz, c0);
+                    push_mesh_quad(verts, bx + x0, by + y_off, bz + z1 - wz, c0, bx + x1, by + y_off, bz + z1 - wz, c1,
+                                   bx + x1, by + y_off, bz + z1, c1, bx + x0, by + y_off, bz + z1, c0);
+                    push_mesh_quad(verts, bx + x0, by + y_off, bz + z0 + wz, c0, bx + x0 + wx, by + y_off, bz + z0 + wz, c0,
+                                   bx + x0 + wx, by + y_off, bz + z1 - wz, c0, bx + x0, by + y_off, bz + z1 - wz, c0);
+                    push_mesh_quad(verts, bx + x1 - wx, by + y_off, bz + z0 + wz, c1, bx + x1, by + y_off, bz + z0 + wz, c1,
+                                   bx + x1, by + y_off, bz + z1 - wz, c1, bx + x1 - wx, by + y_off, bz + z1 - wz, c1);
                 }
             };
-            add_face_strips(0, false, true, lo);
-            add_face_strips(0, false, true, hi);
-            add_face_strips(0, true, false, lo);
-            add_face_strips(0, true, false, hi);
-            add_face_strips(hi, false, false, 0);
-            add_face_strips(lo, false, false, 0);
+            add_face_strips(0, false, true, z0);
+            add_face_strips(0, false, true, z1);
+            add_face_strips(0, true, false, x0);
+            add_face_strips(0, true, false, x1);
+            add_face_strips(y1, false, false, 0);
+            add_face_strips(y0, false, false, 0);
 
             const bool through = setting_bool("block_outline", "Outline Through Blocks", false);
             abi::WorldMeshData wm{};
@@ -426,23 +497,24 @@ void PerlexPlugin::apply_render_ops() {
             const double bx = static_cast<double>(aim_bx_);
             const double by = static_cast<double>(aim_by_);
             const double bz = static_cast<double>(aim_bz_);
-            const double lo = -0.002;
-            const double hi = 1.002;
+            constexpr double oeps = 0.002;
+            const double ox0 = shape.x0 - oeps, oy0 = shape.y0 - oeps, oz0 = shape.z0 - oeps;
+            const double ox1 = shape.x1 + oeps, oy1 = shape.y1 + oeps, oz1 = shape.z1 + oeps;
             const bool full = setting_bool("block_outline", "Full Overlay", false);
             std::vector<abi::MeshVertex> overts;
             auto add_face = [&](abi::Face f) {
                 if (f == abi::Face::Down)
-                    push_mesh_quad(overts, bx + lo, by + lo, bz + lo, oc, bx + hi, by + lo, bz + lo, oc, bx + hi, by + lo, bz + hi, oc, bx + lo, by + lo, bz + hi, oc);
+                    push_mesh_quad(overts, bx + ox0, by + oy0, bz + oz0, oc, bx + ox1, by + oy0, bz + oz0, oc, bx + ox1, by + oy0, bz + oz1, oc, bx + ox0, by + oy0, bz + oz1, oc);
                 else if (f == abi::Face::Up)
-                    push_mesh_quad(overts, bx + lo, by + hi, bz + lo, oc, bx + hi, by + hi, bz + lo, oc, bx + hi, by + hi, bz + hi, oc, bx + lo, by + hi, bz + hi, oc);
+                    push_mesh_quad(overts, bx + ox0, by + oy1, bz + oz0, oc, bx + ox1, by + oy1, bz + oz0, oc, bx + ox1, by + oy1, bz + oz1, oc, bx + ox0, by + oy1, bz + oz1, oc);
                 else if (f == abi::Face::North)
-                    push_mesh_quad(overts, bx + lo, by + lo, bz + lo, oc, bx + hi, by + lo, bz + lo, oc, bx + hi, by + hi, bz + lo, oc, bx + lo, by + hi, bz + lo, oc);
+                    push_mesh_quad(overts, bx + ox0, by + oy0, bz + oz0, oc, bx + ox1, by + oy0, bz + oz0, oc, bx + ox1, by + oy1, bz + oz0, oc, bx + ox0, by + oy1, bz + oz0, oc);
                 else if (f == abi::Face::South)
-                    push_mesh_quad(overts, bx + lo, by + lo, bz + hi, oc, bx + hi, by + lo, bz + hi, oc, bx + hi, by + hi, bz + hi, oc, bx + lo, by + hi, bz + hi, oc);
+                    push_mesh_quad(overts, bx + ox0, by + oy0, bz + oz1, oc, bx + ox1, by + oy0, bz + oz1, oc, bx + ox1, by + oy1, bz + oz1, oc, bx + ox0, by + oy1, bz + oz1, oc);
                 else if (f == abi::Face::West)
-                    push_mesh_quad(overts, bx + lo, by + lo, bz + lo, oc, bx + lo, by + lo, bz + hi, oc, bx + lo, by + hi, bz + hi, oc, bx + lo, by + hi, bz + lo, oc);
+                    push_mesh_quad(overts, bx + ox0, by + oy0, bz + oz0, oc, bx + ox0, by + oy0, bz + oz1, oc, bx + ox0, by + oy1, bz + oz1, oc, bx + ox0, by + oy1, bz + oz0, oc);
                 else if (f == abi::Face::East)
-                    push_mesh_quad(overts, bx + hi, by + lo, bz + lo, oc, bx + hi, by + lo, bz + hi, oc, bx + hi, by + hi, bz + hi, oc, bx + hi, by + hi, bz + lo, oc);
+                    push_mesh_quad(overts, bx + ox1, by + oy0, bz + oz0, oc, bx + ox1, by + oy0, bz + oz1, oc, bx + ox1, by + oy1, bz + oz1, oc, bx + ox1, by + oy1, bz + oz0, oc);
             };
             if (full) {
                 for (int fi = 0; fi < 6; ++fi)
@@ -755,7 +827,7 @@ void PerlexPlugin::draw_hurt_color_hud(ui::Canvas& g) {
 }
 
 void PerlexPlugin::update_snowfall(float dt) {
-    if (!is_enabled("env_changer") || !setting_bool("env_changer", "Snowfall", false)) {
+    if (snowfall_native_ || !is_enabled("env_changer") || !setting_bool("env_changer", "Snowfall", false)) {
         snow_.clear();
         return;
     }
@@ -782,7 +854,7 @@ void PerlexPlugin::update_snowfall(float dt) {
 }
 
 void PerlexPlugin::draw_snowfall_hud(ui::Canvas& g) {
-    if (!in_game_hud_allowed() || !is_enabled("env_changer") || !setting_bool("env_changer", "Snowfall", false))
+    if (snowfall_native_ || !in_game_hud_allowed() || !is_enabled("env_changer") || !setting_bool("env_changer", "Snowfall", false))
         return;
     for (const auto& f : snow_)
         g.rect(f.x, f.y, f.size, f.size, Rgba(240, 248, 255, 190));

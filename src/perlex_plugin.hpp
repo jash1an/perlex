@@ -267,6 +267,7 @@ private:
     abi::Perspective saved_auto_persp_ = abi::Perspective::FirstPerson;
     abi::Perspective saved_snap_persp_ = abi::Perspective::FirstPerson;
     bool was_env_changer_ = false;
+    bool snowfall_native_ = false;
     bool was_cam_ctl_ = false;
     bool was_input_override_ = false;
     bool sens_override_applied_ = false;
