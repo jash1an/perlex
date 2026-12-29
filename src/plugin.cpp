@@ -159,7 +159,6 @@ void PerlexPlugin::onDisable(Context&) {
     wl.ticks = 0;
     (void)perlin::api::world_lines(wl);
     (void)perlin::api::item_physics_override(abi::ItemPhysicsData{});
-    (void)perlin::api::fog_set(abi::FogOverride{.enabled = false, .ticks = 0});
     (void)perlin::api::post_effect(abi::PostEffectData{});
     if (sens_override_applied_ && !saved_mouse_sens_.empty()) {
         (void)perlin::api::option_set("mouseSensitivity", saved_mouse_sens_);
@@ -168,6 +167,7 @@ void PerlexPlugin::onDisable(Context&) {
     (void)perlin::api::view_model(abi::ViewModelData{});
     (void)perlin::api::camera_control(abi::CameraControlState{});
     (void)perlin::api::entity_render_override(abi::EntityOverride{});
+    (void)perlin::api::glint_override(abi::GlintOverrideData{});
     if (gui_scale_applied_ && !saved_gui_scale_.empty()) {
         (void)perlin::api::option_set("guiScale", saved_gui_scale_);
         gui_scale_applied_ = false;
@@ -246,7 +246,7 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
     // Poll real action inputs every frame for AutoSprint, Toggle Sprint/Sneak, Null Movement, Keystrokes, Jump Reset
     if (!menu_open_ && current_screen_ == abi::Screen::None &&
         (is_enabled("autosprint") || is_enabled("toggle_sprint") || is_enabled("toggle_sneak") ||
-         is_enabled("null_movement") || is_enabled("keystrokes") || is_enabled("java_dynamic_fov") ||
+         is_enabled("null_movement") || is_enabled("keystrokes") ||
          is_enabled("jump_reset") || is_enabled("session_stats"))) {
         auto poll_down = [](std::string_view act, bool fallback) {
             auto r = perlin::api::input_down(std::string(act));
@@ -588,27 +588,36 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         if (is_enabled("env_changer")) {
             was_env_changer_ = true;
             if (setting_bool("env_changer", "Custom Time", true)) {
-                (void)perlin::api::client_time({true, static_cast<int32_t>(setting_float("env_changer", "Time (ticks)", 6000.0f)), 3});
+                (void)perlin::api::client_time({true, static_cast<int32_t>(setting_float("env_changer", "Time (ticks)", 6000.0f)), 20});
             } else {
                 (void)perlin::api::client_time({false, 0, 0});
             }
             if (setting_bool("env_changer", "Custom Weather", true)) {
                 float r = setting_float("env_changer", "Rain Intensity", 0.0f);
                 float l = setting_float("env_changer", "Lightning Intensity", 0.0f);
-                (void)perlin::api::client_weather({true, r, l, 3});
+                (void)perlin::api::client_weather({true, r, l, 20});
             } else {
                 (void)perlin::api::client_weather({false, 0.0f, 0.0f, 0});
             }
             if (setting_bool("env_changer", "No Fog", false)) {
-                (void)perlin::api::fog_set({true, 0u, 9999.0f, 10000.0f, 3});
-            } else {
-                (void)perlin::api::fog_set({false, 0u, -1.0f, -1.0f, 0});
+                (void)perlin::api::fog_set({true, 0u, 9999.0f, 10000.0f, 4});
+            }
+            if (setting_bool("env_changer", "Snowfall", false)) {
+                float intensity = std::clamp(setting_float("env_changer", "Snowfall Intensity", 0.5f), 0.1f, 1.0f);
+                const auto res = perlin::api::client_precipitation({true, perlin::abi::PrecipitationKind::Snow, intensity, 20});
+                snowfall_native_ = res.has_value() || res.error().status != perlin::abi::Status::UnknownOp;
+            } else if (snowfall_native_) {
+                (void)perlin::api::client_precipitation({false, perlin::abi::PrecipitationKind::Default, 0.0f, 0});
+                snowfall_native_ = false;
             }
         } else if (was_env_changer_) {
             was_env_changer_ = false;
             (void)perlin::api::client_time({false, 0, 0});
             (void)perlin::api::client_weather({false, 0.0f, 0.0f, 0});
-            (void)perlin::api::fog_set({false, 0u, -1.0f, -1.0f, 0});
+            if (snowfall_native_) {
+                (void)perlin::api::client_precipitation({false, perlin::abi::PrecipitationKind::Default, 0.0f, 0});
+                snowfall_native_ = false;
+            }
         }
         if (now_ - last_rpc_time_ >= 1.0) {
             last_rpc_time_ = now_;
@@ -713,15 +722,12 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
             gui_scale_applied_ = false;
             applied_gui_scale_val_ = -1;
         }
-        // Composited CameraControl (FOV Changer + Java Dynamic FOV + Elytra Roll)
-        if (is_enabled("fov_changer") || is_enabled("java_dynamic_fov") || is_enabled("elytra_roll")) {
+        // Composited CameraControl (FOV Changer + Elytra Roll)
+        if (is_enabled("fov_changer") || is_enabled("elytra_roll")) {
             was_cam_ctl_ = true;
             abi::CameraControlState cc{};
             float base_fov = is_enabled("fov_changer") ? setting_float("fov_changer", "FOV Value", 90.0f) : 70.0f;
-            if (is_enabled("java_dynamic_fov") && (sprint_latched_ || is_enabled("autosprint")) && key_w_) {
-                base_fov += setting_float("java_dynamic_fov", "Sprint Boost", 10.0f);
-            }
-            if (is_enabled("fov_changer") || is_enabled("java_dynamic_fov"))
+            if (is_enabled("fov_changer"))
                 cc.fovSet = std::clamp(base_fov, 30.0f, 130.0f);
             if (is_enabled("elytra_roll"))
                 cc.roll = cur_roll_;
