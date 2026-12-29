@@ -177,6 +177,10 @@ void PerlexPlugin::onDisable(Context&) {
 void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
     now_ += frame.dt;
     frame_dt_ = std::clamp(static_cast<float>(frame.dt), 0.001f, 0.05f);
+    if (pending_open_menu_) {
+        pending_open_menu_ = false;
+        open_menu();
+    }
     if (menu_open_ && escape_consumed_ && !esc_down_) {
         escape_consumed_ = false;
         (void)hooks::open_custom_screen("Perlex");
@@ -1673,7 +1677,7 @@ perlin::Flow PerlexPlugin::onMouseWheel(const abi::EventMouseWheel& e) {
 
 void PerlexPlugin::onScreenButton(const abi::EventScreenButton& e) {
     if (e.id == "perlex.open")
-        open_menu();
+        pending_open_menu_ = true;
 }
 
 void PerlexPlugin::onScreenRender(const abi::EventScreenRender& e) {

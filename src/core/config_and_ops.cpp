@@ -138,8 +138,7 @@ std::pair<double, double> PerlexPlugin::entity_box_size(const abi::Entity& ent) 
 void PerlexPlugin::apply_post_effects() {
     const bool blur_on = menu_open_ && page_ == Page::Cards && !menu_closing_;
     const bool sat_on = is_enabled("color_saturation");
-    const bool fb_on = is_enabled("fullbright");
-    const bool want = blur_on || sat_on || fb_on;
+    const bool want = blur_on || sat_on;
     if (!want) {
         if (post_effect_active_) {
             (void)perlin::api::post_effect(abi::PostEffectData{});
@@ -159,10 +158,6 @@ void PerlexPlugin::apply_post_effects() {
         pe.saturation = setting_float("color_saturation", "Saturation", 1.25f);
         pe.contrast = setting_float("color_saturation", "Contrast", 1.0f);
         pe.brightness = setting_float("color_saturation", "Brightness", 0.0f);
-    }
-    if (fb_on) {
-        float gm = setting_float("fullbright", "Gamma", 15.0f);
-        pe.gamma = std::clamp(1.0f + (gm - 1.0f) * 0.08f, 1.0f, 3.0f);
     }
     (void)perlin::api::post_effect(pe);
     post_effect_active_ = true;

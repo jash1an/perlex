@@ -194,6 +194,7 @@ private:
     bool enabled_only_ = false;
     abi::Screen current_screen_ = abi::Screen::None;
     bool menu_open_ = false;
+    bool pending_open_menu_ = false;
     bool mouse_down_ = false;
     bool snap_enabled_ = true;
     bool show_grid_ = false;
