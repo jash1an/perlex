@@ -930,7 +930,7 @@ void PerlexPlugin::check_for_updates() {
     perlin::net::Request req;
     req.method = "GET";
     req.url = "https://api.github.com/repos/jash1an/perlex/releases/latest";
-    req.headers.push_back({"User-Agent", "Perlex/0.2.4"});
+    req.headers.push_back({"User-Agent", "Perlex/0.2.5"});
     req.headers.push_back({"Accept", "application/vnd.github+json"});
     auto r = perlin::net::send(req, [this](const perlin::net::Response& resp) {
         update_checking_ = false;
@@ -975,7 +975,7 @@ void PerlexPlugin::check_for_updates() {
             }
             return std::tuple<int, int, int>{parts[0], parts[1], parts[2]};
         };
-        const auto cur = parse_ver("0.2.4");
+        const auto cur = parse_ver("0.2.5");
         const auto latest = parse_ver(tag);
         if (latest > cur) {
             update_available_ = true;
@@ -984,7 +984,7 @@ void PerlexPlugin::check_for_updates() {
             push_toast("Update " + tag + " available!");
         } else {
             update_available_ = false;
-            update_status_ = "Up to date (0.2.4)";
+            update_status_ = "Up to date (0.2.5)";
         }
     });
     if (!r) {
