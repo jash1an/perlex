@@ -758,45 +758,6 @@ void PerlexPlugin::render_modal_gfx(int gw_i, int gh_i) {
     }
     ui_alpha_ = saved_alpha;
 
-    // Top-right slide-in update prompt matching Perlex theme
-    const float upd_target = (update_available_ && !update_dismissed_) ? 1.0f : 0.0f;
-    const float upd_k = 1.0f - std::exp(-12.0f * frame_dt_);
-    update_popup_anim_ += (upd_target - update_popup_anim_) * upd_k;
-    if (std::abs(upd_target - update_popup_anim_) < 0.005f)
-        update_popup_anim_ = upd_target;
-    if (update_popup_anim_ > 0.01f) {
-        const int mf = active_menu_font_id();
-        const float eased = 1.0f - std::pow(1.0f - update_popup_anim_, 3.0f);
-        const float pw = 164.0f;
-        const float ph = 50.0f;
-        const float px = gw - (pw + 10.0f) * eased;
-        const float py = 10.0f;
-        render_themed_box(px, py, pw, ph, theme_cfg_.style.radius + 1.0f, 1.0f,
-                          theme_cfg_.palette.border_active, pal::bg_obsidian, true);
-        gfx_icon(px + 8.0f, py + 7.0f, 11.0f, 11.0f, "perlex_logo_512", pal::text_primary);
-        gfx_text(px + 23.0f, py + 7.5f, "Perlex Update", 8.0f, pal::text_primary, ui::Align::Left, mf);
-        if (!update_version_.empty()) {
-            float vw = gfx_text_width(update_version_, 6.8f, mf) + 8.0f;
-            gfx_rounded_rect(px + pw - vw - 8.0f, py + 6.5f, vw, 11.0f, 3.0f, theme_cfg_.palette.toggle_on);
-            gfx_text(px + pw - vw * 0.5f - 8.0f, py + 8.0f, update_version_, 6.8f, pal::accent, ui::Align::Center, mf);
-        }
-        const float btn_y = py + 28.0f;
-        const float btn_h = 15.0f;
-        const float btn_w = (pw - 20.0f) * 0.5f;
-        Rect upd_r{px + 8.0f, btn_y, btn_w, btn_h};
-        Rect lat_r{upd_r.x + btn_w + 4.0f, btn_y, btn_w, btn_h};
-        if (!update_dismissed_) {
-            hit_regions_.push_back({HitKind::UpdateNow, 0, 0, upd_r});
-            hit_regions_.push_back({HitKind::UpdateLater, 0, 0, lat_r});
-        }
-        render_themed_box(upd_r.x, upd_r.y, upd_r.w, upd_r.h, 3.5f, 1.0f,
-                          pal::accent, upd_r.contains(last_mx_, last_my_) ? pal::accent : theme_cfg_.palette.toggle_on, true);
-        gfx_text(upd_r.x + upd_r.w * 0.5f, upd_r.y + 3.0f, "Update", 7.4f,
-                 upd_r.contains(last_mx_, last_my_) ? pal::bg_obsidian : pal::text_primary, ui::Align::Center, mf);
-        render_themed_box(lat_r.x, lat_r.y, lat_r.w, lat_r.h, 3.5f, 1.0f,
-                          pal::border_subtle, lat_r.contains(last_mx_, last_my_) ? pal::bg_card_hover : pal::bg_card, false);
-        gfx_text(lat_r.x + lat_r.w * 0.5f, lat_r.y + 3.0f, "Later", 7.4f, pal::text_muted, ui::Align::Center, mf);
-    }
     if (open_choice_mod_ == -2) {
         auto names = available_font_names();
         if (!names.empty()) {
@@ -956,16 +917,6 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
     gfx_rounded_box(reset_all_r.x, reset_all_r.y, reset_all_r.w, reset_all_r.h, 4.0f, 1.0f, pal::border_subtle,
                     reset_all_r.contains(last_mx_, last_my_) ? pal::bg_card_hover : pal::bg_card);
     gfx_text(reset_all_r.x + reset_all_r.w * 0.5f, reset_all_r.y + 2.5f, "Reset", 8.0f, pal::text_muted, ui::Align::Center, mf);
-    if (update_available_) {
-        std::string ulbl = update_version_.empty() ? "Update" : ("Update " + update_version_);
-        float uw = std::max(46.0f, gfx_text_width(ulbl, 7.6f, mf) + 12.0f);
-        Rect upd_tab_r{reset_all_r.x - uw - 4.0f, cat_y, uw, 14.0f};
-        hit_regions_.push_back({HitKind::UpdateNow, 0, 0, upd_tab_r});
-        render_themed_box(upd_tab_r.x, upd_tab_r.y, upd_tab_r.w, upd_tab_r.h, 4.0f, 1.0f,
-                          pal::accent, upd_tab_r.contains(last_mx_, last_my_) ? pal::accent : theme_cfg_.palette.toggle_on, true);
-        gfx_text(upd_tab_r.x + upd_tab_r.w * 0.5f, upd_tab_r.y + 2.5f, ulbl, 7.6f,
-                 upd_tab_r.contains(last_mx_, last_my_) ? pal::bg_obsidian : pal::text_primary, ui::Align::Center, mf);
-    }
 
     // 3. Split Area: Floating Body Container + Smooth Slide-Out Settings Inspector
     const float footer_h = 0.0f;
@@ -2142,18 +2093,6 @@ void PerlexPlugin::handle_click(float mx, float my) {
         }
     }
 
-    for (const auto& hr : hit_regions_) {
-        if ((hr.kind == HitKind::UpdateNow || hr.kind == HitKind::UpdateLater) && hr.rect.contains(mx, my)) {
-            if (hr.kind == HitKind::UpdateNow) {
-                (void)perlin::act::open_url(update_url_);
-                (void)perlin::api::copy_to_clipboard(update_url_);
-                push_toast("Opening Perlex release page...");
-            }
-            update_dismissed_ = true;
-            return;
-        }
-    }
-
     if (page_ == Page::Cards && slide_over_insp_ && insp_open_ && !insp_bounds_.contains(mx, my)) {
         bool in_dropdown = (open_choice_mod_ != -1 && open_choice_rect_.contains(mx, my));
         if (!in_dropdown) {
@@ -2578,15 +2517,6 @@ void PerlexPlugin::handle_click(float mx, float my) {
             case HitKind::HudDone:
                 page_ = Page::Cards;
                 save_config();
-                return;
-            case HitKind::UpdateNow:
-                (void)perlin::act::open_url(update_url_);
-                (void)perlin::api::copy_to_clipboard(update_url_);
-                update_dismissed_ = true;
-                push_toast("Opening Perlex release page...");
-                return;
-            case HitKind::UpdateLater:
-                update_dismissed_ = true;
                 return;
             case HitKind::CrosshairPixel: {
                 const float cell = ch_grid_rect_.w / static_cast<float>(kCrosshairGrid);
