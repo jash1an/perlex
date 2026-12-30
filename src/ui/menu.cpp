@@ -1375,6 +1375,43 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
             draw_ch_btn(3, bx0 + (bw + 3.0f) * 3.0f, "Clear", false, HitKind::CrosshairClear);
             sy += 19.0f;
         }
+        if (m.id == "glint_colorizer") {
+            const float g_sz = std::min(144.0f, insp_w - 24.0f);
+            const float cell = g_sz / static_cast<float>(kGlintGrid);
+            const float gx0 = dx + (insp_w - g_sz) * 0.5f;
+            const float gy0 = sy + 2.0f;
+            glint_grid_rect_ = {gx0, gy0, g_sz, g_sz};
+            gfx_text(dx + 10.0f, sy - 8.0f, "Custom Texture (16x16)", 6.5f, pal::text_muted, ui::Align::Left, mf);
+            gfx_rounded_box(gx0 - 1.0f, gy0 - 1.0f, g_sz + 2.0f, g_sz + 2.0f, 2.0f, 1.0f, pal::border_subtle, pal::bg_input);
+            std::string& bmp = glint_bitmap_mut();
+            const Rgba gc = setting_color("glint_colorizer", "Color", Rgba{168, 85, 247, 255});
+            for (int gy = 0; gy < kGlintGrid; ++gy) {
+                for (int gx = 0; gx < kGlintGrid; ++gx) {
+                    const float px = gx0 + gx * cell;
+                    const float py = gy0 + gy * cell;
+                    if (bmp[gy * kGlintGrid + gx] == '1')
+                        gfx_rect(px + 0.5f, py + 0.5f, cell - 1.0f, cell - 1.0f, gc);
+                }
+            }
+            if (insp_open_ && gy0 + g_sz >= sy_top - 10.0f && gy0 <= sy_bot)
+                hit_regions_.push_back({HitKind::GlintPixel, insp_idx, 0, glint_grid_rect_});
+            sy = gy0 + g_sz + 6.0f;
+            const float bw = (insp_w - 29.0f) * 0.25f;
+            const float bx0 = dx + 10.0f;
+            auto draw_glint_btn = [&](int k, float bx, std::string_view lbl, bool act, HitKind hk) {
+                Rect r{bx, sy, bw, 13.0f};
+                if (insp_open_ && sy >= sy_top - 10.0f && sy <= sy_bot)
+                    hit_regions_.push_back({hk, 0, k, r});
+                gfx_rounded_box(r.x, r.y, r.w, r.h, 3.0f, 1.0f, act ? pal::accent : pal::border_subtle,
+                                act ? theme_cfg_.palette.toggle_on : pal::bg_card);
+                gfx_text(r.x + r.w * 0.5f, r.y + 2.5f, lbl, 6.5f, act ? pal::text_primary : pal::text_muted, ui::Align::Center, mf);
+            };
+            draw_glint_btn(0, bx0, "SymX", glint_sym_x_, HitKind::GlintSymX);
+            draw_glint_btn(1, bx0 + (bw + 3.0f), "SymY", glint_sym_y_, HitKind::GlintSymY);
+            draw_glint_btn(2, bx0 + (bw + 3.0f) * 2.0f, "Erase", glint_erase_, HitKind::GlintErase);
+            draw_glint_btn(3, bx0 + (bw + 3.0f) * 3.0f, "Clear", false, HitKind::GlintClear);
+            sy += 19.0f;
+        }
         insp_max_scroll_ = std::max(0.0f, (sy + insp_scroll_) - sy_bot);
 
         gfx_clip(dx, dy + body_h - 24.0f, vis_w, 24.0f);
@@ -2570,6 +2607,27 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 return;
             case HitKind::CrosshairClear:
                 crosshair_bitmap_mut().assign(kCrosshairGrid * kCrosshairGrid, '0');
+                save_config();
+                return;
+            case HitKind::GlintPixel: {
+                const float cell = glint_grid_rect_.w / static_cast<float>(kGlintGrid);
+                int gx = std::clamp(static_cast<int>((mx - glint_grid_rect_.x) / cell), 0, kGlintGrid - 1);
+                int gy = std::clamp(static_cast<int>((my - glint_grid_rect_.y) / cell), 0, kGlintGrid - 1);
+                glint_drawing_ = true;
+                apply_glint_pixel(gx, gy, glint_erase_);
+                return;
+            }
+            case HitKind::GlintSymX:
+                glint_sym_x_ = !glint_sym_x_;
+                return;
+            case HitKind::GlintSymY:
+                glint_sym_y_ = !glint_sym_y_;
+                return;
+            case HitKind::GlintErase:
+                glint_erase_ = !glint_erase_;
+                return;
+            case HitKind::GlintClear:
+                glint_bitmap_mut().assign(kGlintGrid * kGlintGrid, '0');
                 save_config();
                 return;
         }

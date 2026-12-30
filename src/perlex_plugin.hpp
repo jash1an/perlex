@@ -465,6 +465,15 @@ private:
     bool ch_sym_y_ = true;
     bool ch_erase_ = false;
     bool ch_drawing_ = false;
+    static constexpr int kGlintGrid = 16;
+    bool glint_sym_x_ = false;
+    bool glint_sym_y_ = false;
+    bool glint_erase_ = false;
+    bool glint_drawing_ = false;
+    Rect glint_grid_rect_{};
+    std::string glint_bitmap_;
+    std::string& glint_bitmap_mut();
+    void apply_glint_pixel(int gx, int gy, bool erase);
     Rect ch_grid_rect_{};
     std::string& crosshair_bitmap_mut();
     void apply_crosshair_pixel(int gx, int gy, bool erase);
