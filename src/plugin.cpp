@@ -1933,13 +1933,13 @@ void PerlexPlugin::apply_crosshair_pixel(int gx, int gy, bool erase) {
 }
 
 std::string& PerlexPlugin::glint_bitmap_mut() {
-    auto* m = find_module("glint_colorizer");
+    auto* m = find_module_mut("glint_colorizer");
     if (m) {
         for (auto& s : m->settings) {
-            if (s.label == "Custom Texture") {
-                if (s.text_val.size() != static_cast<size_t>(kGlintGrid * kGlintGrid))
-                    s.text_val.assign(kGlintGrid * kGlintGrid, '0');
-                return s.text_val;
+            if (s.name == "Custom Texture") {
+                if (s.sval.size() != static_cast<size_t>(kGlintGrid * kGlintGrid))
+                    s.sval.assign(kGlintGrid * kGlintGrid, '0');
+                return s.sval;
             }
         }
     }
