@@ -189,7 +189,7 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         touch_press_time_ >= 0.0 && (now_ - touch_press_time_) >= 0.55 &&
         page_ == Page::Cards && !ctx_menu_open_ && dragging_slider_ < 0 &&
         dragging_theme_slider_ < 0 && dragging_hud_ < 0 && dragging_rail_mod_ < 0 &&
-        !dragging_rail_scroll_) {
+        !dragging_rail_scroll_ && !ch_drawing_) {
         touch_long_press_fired_ = true;
         handle_right_click(drag_start_x_, drag_start_y_);
     }
@@ -1476,7 +1476,7 @@ void PerlexPlugin::onMouseMove(const abi::EventMouseMove& e) {
         drag_moved_ = true;
     if (mouse_down_ && !menu_closing_ && page_ == Page::Cards && !ctx_menu_open_ &&
         !touch_long_press_fired_ && dragging_slider_ < 0 && dragging_theme_slider_ < 0 &&
-        dragging_hud_ < 0 && dragging_rail_mod_ < 0 && !dragging_rail_scroll_ &&
+        dragging_hud_ < 0 && dragging_rail_mod_ < 0 && !dragging_rail_scroll_ && !ch_drawing_ &&
         grid_max_scroll_ > 1.0f) {
         if (!touch_scrolling_grid_ && std::fabs(dy) > 8.0f && std::fabs(dy) > std::fabs(dx)) {
             touch_scrolling_grid_ = true;
