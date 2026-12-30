@@ -189,7 +189,7 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         touch_press_time_ >= 0.0 && (now_ - touch_press_time_) >= 0.55 &&
         page_ == Page::Cards && !ctx_menu_open_ && dragging_slider_ < 0 &&
         dragging_theme_slider_ < 0 && dragging_hud_ < 0 && dragging_rail_mod_ < 0 &&
-        !dragging_rail_scroll_ && !ch_drawing_) {
+        !dragging_rail_scroll_ && !ch_drawing_ && !glint_drawing_) {
         touch_long_press_fired_ = true;
         handle_right_click(drag_start_x_, drag_start_y_);
     }
@@ -1472,11 +1472,17 @@ void PerlexPlugin::onMouseMove(const abi::EventMouseMove& e) {
         int gy = std::clamp(static_cast<int>((last_my_ - ch_grid_rect_.y) / cell), 0, kCrosshairGrid - 1);
         apply_crosshair_pixel(gx, gy, ch_erase_);
     }
+    if (mouse_down_ && glint_drawing_ && glint_grid_rect_.contains(last_mx_, last_my_)) {
+        const float cell = glint_grid_rect_.w / static_cast<float>(kGlintGrid);
+        int gx = std::clamp(static_cast<int>((last_mx_ - glint_grid_rect_.x) / cell), 0, kGlintGrid - 1);
+        int gy = std::clamp(static_cast<int>((last_my_ - glint_grid_rect_.y) / cell), 0, kGlintGrid - 1);
+        apply_glint_pixel(gx, gy, glint_erase_);
+    }
     if (mouse_down_ && std::hypot(dx, dy) > 3.0f)
         drag_moved_ = true;
     if (mouse_down_ && !menu_closing_ && page_ == Page::Cards && !ctx_menu_open_ &&
         !touch_long_press_fired_ && dragging_slider_ < 0 && dragging_theme_slider_ < 0 &&
-        dragging_hud_ < 0 && dragging_rail_mod_ < 0 && !dragging_rail_scroll_ && !ch_drawing_ &&
+        dragging_hud_ < 0 && dragging_rail_mod_ < 0 && !dragging_rail_scroll_ && !ch_drawing_ && !glint_drawing_ &&
         grid_max_scroll_ > 1.0f) {
         if (!touch_scrolling_grid_ && std::fabs(dy) > 8.0f && std::fabs(dy) > std::fabs(dx)) {
             touch_scrolling_grid_ = true;
@@ -1616,10 +1622,11 @@ perlin::Flow PerlexPlugin::onMouseButton(const abi::EventMouseButton& e) {
                     target_insp_scroll_ = 0.0f;
                 }
             }
-            if (resize_corner_ >= 0 || dragging_theme_slider_ >= 0 || dragging_slider_ >= 0 || ch_drawing_) {
+            if (resize_corner_ >= 0 || dragging_theme_slider_ >= 0 || dragging_slider_ >= 0 || ch_drawing_ || glint_drawing_) {
                 save_config();
             }
             ch_drawing_ = false;
+            glint_drawing_ = false;
             resize_corner_ = -1;
             dragging_hud_ = -1;
             dragging_rail_scroll_ = false;
@@ -1923,6 +1930,35 @@ void PerlexPlugin::apply_crosshair_pixel(int gx, int gy, bool erase) {
     if (ch_sym_x_) bmp[gy * kCrosshairGrid + mx] = val;
     if (ch_sym_y_) bmp[my * kCrosshairGrid + gx] = val;
     if (ch_sym_x_ && ch_sym_y_) bmp[my * kCrosshairGrid + mx] = val;
+}
+
+std::string& PerlexPlugin::glint_bitmap_mut() {
+    auto* m = find_module("glint_colorizer");
+    if (m) {
+        for (auto& s : m->settings) {
+            if (s.label == "Custom Texture") {
+                if (s.text_val.size() != static_cast<size_t>(kGlintGrid * kGlintGrid))
+                    s.text_val.assign(kGlintGrid * kGlintGrid, '0');
+                return s.text_val;
+            }
+        }
+    }
+    if (glint_bitmap_.size() != static_cast<size_t>(kGlintGrid * kGlintGrid))
+        glint_bitmap_.assign(kGlintGrid * kGlintGrid, '0');
+    return glint_bitmap_;
+}
+
+void PerlexPlugin::apply_glint_pixel(int gx, int gy, bool erase) {
+    if (gx < 0 || gy < 0 || gx >= kGlintGrid || gy >= kGlintGrid)
+        return;
+    std::string& bmp = glint_bitmap_mut();
+    const char val = erase ? '0' : '1';
+    const int mx = (kGlintGrid - 1) - gx;
+    const int my = (kGlintGrid - 1) - gy;
+    bmp[gy * kGlintGrid + gx] = val;
+    if (glint_sym_x_) bmp[gy * kGlintGrid + mx] = val;
+    if (glint_sym_y_) bmp[my * kGlintGrid + gx] = val;
+    if (glint_sym_x_ && glint_sym_y_) bmp[my * kGlintGrid + mx] = val;
 }
 
 Rgba PerlexPlugin::lerp_rgba(Rgba a, Rgba b, float t) {
