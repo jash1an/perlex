@@ -1437,14 +1437,14 @@ void PerlexPlugin::steal_skin(std::string_view target_name) {
         return true;
     };
     if (!needle.empty()) {
-        for (const auto& p : players_res->players) {
+        for (const auto& p : *players_res) {
             if (eq_ci(p.name, needle)) {
                 match = &p;
                 break;
             }
         }
         if (!match) {
-            for (const auto& p : players_res->players) {
+            for (const auto& p : *players_res) {
                 if (p.name.find(needle) != std::string::npos) {
                     match = &p;
                     break;
