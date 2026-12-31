@@ -49,6 +49,13 @@ void PerlexPlugin::registerCommands(Context& ctx) {
                 (void)perlin::api::local_message(" ");
         }
     });
+    ctx.command<"skin">("Steal another player's skin (/skin <name|clear>)", [this](std::string arg) {
+        if (arg == "clear" || arg == "reset") {
+            clear_stolen_skin();
+            return;
+        }
+        steal_skin(arg);
+    });
 }
 
 void PerlexPlugin::onEnable(Context& ctx) {
@@ -168,6 +175,8 @@ void PerlexPlugin::onDisable(Context&) {
     (void)perlin::api::camera_control(abi::CameraControlState{});
     (void)perlin::api::entity_render_override(abi::EntityOverride{});
     (void)perlin::api::glint_override(abi::GlintOverrideData{});
+    if (skin_stolen_)
+        clear_stolen_skin();
     if (gui_scale_applied_ && !saved_gui_scale_.empty()) {
         (void)perlin::api::option_set("guiScale", saved_gui_scale_);
         gui_scale_applied_ = false;

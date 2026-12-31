@@ -1322,4 +1322,172 @@ bool PerlexPlugin::load_custom_bg_texture(std::string_view path) {
     }
     return false;
 }
+
+namespace {
+uint32_t png_crc32(const uint8_t* data, size_t len) {
+    uint32_t c = 0xFFFFFFFFu;
+    for (size_t i = 0; i < len; ++i) {
+        c ^= data[i];
+        for (int k = 0; k < 8; ++k)
+            c = (c & 1u) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
+    }
+    return c ^ 0xFFFFFFFFu;
+}
+
+void png_be32(std::vector<uint8_t>& out, uint32_t v) {
+    out.push_back(static_cast<uint8_t>((v >> 24) & 0xFF));
+    out.push_back(static_cast<uint8_t>((v >> 16) & 0xFF));
+    out.push_back(static_cast<uint8_t>((v >> 8) & 0xFF));
+    out.push_back(static_cast<uint8_t>(v & 0xFF));
+}
+
+void png_chunk(std::vector<uint8_t>& out, const char type[4], const uint8_t* data, size_t len) {
+    png_be32(out, static_cast<uint32_t>(len));
+    const size_t crc_start = out.size();
+    out.insert(out.end(), type, type + 4);
+    if (len > 0)
+        out.insert(out.end(), data, data + len);
+    png_be32(out, png_crc32(out.data() + crc_start, out.size() - crc_start));
+}
+
+std::vector<uint8_t> encode_png_rgba(int w, int h, const std::vector<uint8_t>& rgba) {
+    if (w <= 0 || h <= 0 || rgba.size() < static_cast<size_t>(w) * static_cast<size_t>(h) * 4)
+        return {};
+    const size_t stride = static_cast<size_t>(w) * 4;
+    std::vector<uint8_t> raw;
+    raw.reserve(static_cast<size_t>(h) * (1 + stride));
+    for (int y = 0; y < h; ++y) {
+        raw.push_back(0); // filter: None
+        const auto* row = rgba.data() + static_cast<size_t>(y) * stride;
+        raw.insert(raw.end(), row, row + stride);
+    }
+
+    // Wrap raw scanlines in uncompressed zlib stored deflate blocks
+    std::vector<uint8_t> zlib;
+    zlib.reserve(raw.size() + (raw.size() / 65535 + 1) * 5 + 6);
+    zlib.push_back(0x78);
+    zlib.push_back(0x01);
+    size_t pos = 0;
+    while (pos < raw.size()) {
+        const size_t n = std::min<size_t>(65535, raw.size() - pos);
+        const bool last = (pos + n == raw.size());
+        zlib.push_back(last ? 0x01 : 0x00);
+        zlib.push_back(static_cast<uint8_t>(n & 0xFF));
+        zlib.push_back(static_cast<uint8_t>((n >> 8) & 0xFF));
+        const uint16_t nlen = static_cast<uint16_t>(~n);
+        zlib.push_back(static_cast<uint8_t>(nlen & 0xFF));
+        zlib.push_back(static_cast<uint8_t>((nlen >> 8) & 0xFF));
+        zlib.insert(zlib.end(), raw.begin() + static_cast<ptrdiff_t>(pos),
+                    raw.begin() + static_cast<ptrdiff_t>(pos + n));
+        pos += n;
+    }
+    uint32_t s1 = 1, s2 = 0;
+    for (uint8_t b : raw) {
+        s1 = (s1 + b) % 65521u;
+        s2 = (s2 + s1) % 65521u;
+    }
+    png_be32(zlib, (s2 << 16) | s1);
+
+    std::vector<uint8_t> out;
+    out.reserve(zlib.size() + 64);
+    const uint8_t sig[8] = {137, 80, 78, 71, 13, 10, 26, 10};
+    out.insert(out.end(), sig, sig + 8);
+    std::vector<uint8_t> ihdr;
+    png_be32(ihdr, static_cast<uint32_t>(w));
+    png_be32(ihdr, static_cast<uint32_t>(h));
+    ihdr.push_back(8); // bit depth
+    ihdr.push_back(6); // RGBA
+    ihdr.push_back(0); // compression
+    ihdr.push_back(0); // filter
+    ihdr.push_back(0); // interlace
+    png_chunk(out, "IHDR", ihdr.data(), ihdr.size());
+    png_chunk(out, "IDAT", zlib.data(), zlib.size());
+    png_chunk(out, "IEND", nullptr, 0);
+    return out;
+}
+} // namespace
+
+void PerlexPlugin::clear_stolen_skin() {
+    abi::SkinOverrideData d{};
+    d.player = "";
+    d.slim = false;
+    (void)perlin::api::skin_override(d);
+    skin_stolen_ = false;
+    stolen_skin_name_.clear();
+    push_toast("Skin restored");
+}
+
+void PerlexPlugin::steal_skin(std::string_view target_name) {
+    std::string needle = std::string(target_name);
+    if (needle.empty())
+        needle = setting_text("skin_stealer", "Target Player", "");
+
+    auto players_res = game::players();
+    if (!players_res) {
+        push_toast("Skin Stealer: could not read player list");
+        return;
+    }
+
+    const abi::PlayerEntry* match = nullptr;
+    auto eq_ci = [](std::string_view a, std::string_view b) {
+        if (a.size() != b.size()) return false;
+        for (size_t i = 0; i < a.size(); ++i)
+            if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+                return false;
+        return true;
+    };
+    if (!needle.empty()) {
+        for (const auto& p : *players_res) {
+            if (eq_ci(p.name, needle)) {
+                match = &p;
+                break;
+            }
+        }
+        if (!match) {
+            for (const auto& p : *players_res) {
+                if (p.name.find(needle) != std::string::npos) {
+                    match = &p;
+                    break;
+                }
+            }
+        }
+    }
+    if (!match) {
+        push_toast(needle.empty() ? "Usage: /skin <player> or set Target Player"
+                                  : ("Skin Stealer: player not found: " + needle));
+        return;
+    }
+
+    auto img = perlin::api::skin_image_get(match->uuid, "skin");
+    if (!img) {
+        if (img.error().status == abi::Status::UnknownOp)
+            push_toast("Skin Stealer needs Perlin API rev 26+");
+        else
+            push_toast("Skin Stealer: failed to fetch skin image");
+        return;
+    }
+    if (img->width <= 0 || img->height <= 0 || img->rgba.empty()) {
+        push_toast("Skin Stealer: no skin image available");
+        return;
+    }
+
+    auto png = encode_png_rgba(img->width, img->height, img->rgba);
+    if (png.empty()) {
+        push_toast("Skin Stealer: PNG encode failed");
+        return;
+    }
+
+    abi::SkinOverrideData ov{};
+    ov.player = "";
+    ov.slim = false;
+    ov.png = std::move(png);
+    auto r = perlin::api::skin_override(ov);
+    if (!r) {
+        push_toast("Skin Stealer: failed to apply skin");
+        return;
+    }
+    skin_stolen_ = true;
+    stolen_skin_name_ = match->name;
+    push_toast("Stole skin from " + match->name);
+}
 } // namespace perlex

@@ -1,97 +1,139 @@
-# Perlex Clean — Compatibility Matrix (`COMPAT.md`)
+# Perlex Compatibility Matrix (`COMPAT.md`)
 
-Compatibility audit of all **83 modules** against **Perlin API rev15** (`api perlin version 15`).
+Current compatibility audit of all modules registered in [modules_registry.cpp](src/core/modules_registry.cpp) against **Perlin API rev 26–27** (Perlex `v0.2.51` + PR #7 `skin_stealer`).
 
-## Summary Counts
-- **YES**: **50** modules (fully implementable using existing rev15 ops/events)
-- **NEEDS_OP**: **25** modules (requires a new host op/hook proposed below)
-- **NO**: **8** modules (blocked by client-side renderer/engine internals or out of plugin scope)
-- **Total**: **83**
+## Status Legend
+- **WORKING**: Implemented and works using current Perlin API ops/events.
+- **UNTESTED**: Implemented, not yet tested in-game.
+- **PARTIAL**: Implemented, with a known API or host limitation noted.
 
-## Compatibility Table
+## Summary of Known Issues & API Limits
+- **Combo / Damage (`combo`, `opponent_reach`)** — `EventDamage` does not expose an `attacker` entity ID in `perlin-api` (currently `UNTESTED`).
+- **Skin Stealer (`skin_stealer`)** — Added in PR #7. Uses `Op::SkinImageGet` (`0x9C09`, rev 26) and `Op::SkinOverride` (`0x1041`). Requires Perlin `a62cfedf4` or newer (currently `UNTESTED`).
+- **Touch (`perlex-touch`)** — On-screen keyboard popup (`KeyboardShow`) and native multi-touch (`TouchPointsGet`) are defined in API rev 26 but not yet wired in Perlex/Perlin.
 
-| # | Module | Category | Status | Rev15 Ops / Events Used — or Proposed Op / Reason |
-|---|---|---|---|---|
-| 1 | FPS | HUD | YES [x] | `EventFrame`, `UiSubmit`, `UiMeasure` |
-| 2 | CPS | HUD | YES [x] | `EventMouseButton`, `EventFrame`, `UiSubmit` |
-| 3 | Keystrokes | HUD | YES [x] | `EventKey`, `EventMouseButton`, `UiSubmit` |
-| 4 | Coordinates | HUD | YES [x] | `PlayerPos` / `game::position`, `EventFrame`, `UiSubmit` |
-| 5 | Direction | HUD | YES [x] | `CameraGet` / yaw read, `UiSubmit` |
-| 6 | Ping | HUD | YES [x] | `NetPing` / server latency read, `UiSubmit` |
-| 7 | Clock | HUD | YES [x] | `WorldTime`, `EventFrame`, `UiSubmit` |
-| 8 | Reach Display | HUD | YES [x] | `EventAttack` / `EventInteract`, `EntityPos`, `UiSubmit` |
-| 9 | Combo Counter | HUD | YES [x] | `EventAttack`, `EventFrame`, `UiSubmit` |
-| 10 | Armor Status | HUD | YES [x] | `InventoryGet`, `UiSubmit` (`Draw::Item`) |
-| 11 | Potion Effects | HUD | YES [x] | `PlayerEffects`, `UiSubmit` |
-| 12 | Inventory HUD | HUD | YES [x] | `InventoryGet`, `UiSubmit` (`Draw::Item`) |
-| 13 | Item Counter | HUD | YES [x] | `InventoryGet`, `UiSubmit` (`Draw::Item`) |
-| 14 | Health Bar | HUD | YES [x] | `PlayerHealth`, `UiSubmit` |
-| 15 | Hunger Bar | HUD | YES [x] | `PlayerFood`, `UiSubmit` |
-| 16 | Speedometer | HUD | YES [x] | `game::position`, `EventFrame`, `UiSubmit` |
-| 17 | Server IP | HUD | YES [x] | `NetServerInfo`, `UiSubmit` |
-| 18 | Biome Display | HUD | YES [x] | `WorldBiome`, `UiSubmit` |
-| 19 | Memory Usage | HUD | NEEDS_OP | Proposed: `ClientMemoryStats() -> { rss_bytes, wasm_bytes, gpu_bytes }` |
-| 20 | Player Count | HUD | YES [x] | `PlayerList`, `UiSubmit` |
-| 21 | Target HUD | HUD | YES [x] | `Raycast`, `EntityInfo`, `UiSubmit` |
-| 22 | Bossbar Customizer | HUD | NEEDS_OP | Proposed: `BossBarSetStyle(id, { hide, scale, x, y, opacity })` |
-| 23 | Scoreboard Customizer | HUD | NEEDS_OP | Proposed: `ScoreboardSetStyle({ hide_numbers, bg_opacity, scale })` |
-| 24 | Crosshair | HUD | YES [x] | `UiSubmit`, `ScreenRender` |
-| 25 | CPS Graph | HUD | YES [x] | `EventMouseButton`, `EventFrame`, `UiSubmit` |
-| 26 | FPS Graph | HUD | YES [x] | `EventFrame`, `UiSubmit` |
-| 27 | Hitbox | Combat | YES [x] | `EntitiesNearby`, `WorldToScreen`, `UiSubmit` |
-| 28 | Hit Color | Combat | NEEDS_OP | Proposed: `EntityHurtTintSet(rgba)` |
-| 29 | No Hurt Cam | Combat | NEEDS_OP | Proposed: `CameraShakeSet(hurt_scale: f32)` |
-| 30 | Damage Indicator | Combat | YES [x] | `EventAttack`, `WorldToScreen`, `UiSubmit` |
-| 31 | Crit Particles | Combat | NEEDS_OP | Proposed: `ParticleScaleSet(kind, multiplier: f32)` |
-| 32 | Swing Animation | Combat | NEEDS_OP | Proposed: `ViewModelSwingSet(style, speed: f32)` |
-| 33 | Low Fire | Combat | NEEDS_OP | Proposed: `OverlayOffsetSet(kind: "fire", y: f32)` |
-| 34 | Clear Water | Combat | NEEDS_OP | Proposed: `WaterFogSet(opacity: f32)` |
-| 35 | Auto GG | Combat | YES [x] | `EventChat`, `ChatSend` |
-| 36 | Toggle Sprint | Movement | YES [x] | `EventKey`, `InputSetSprint` |
-| 37 | Toggle Sneak | Movement | YES [x] | `EventKey`, `InputSetSneak` |
-| 38 | Auto Walk | Movement | YES [x] | `EventKey`, `InputSetMove`, `ScreenGet` |
-| 39 | Freelook | Movement | NEEDS_OP | Proposed: `CameraFreelookSet(enabled, yaw_offset, pitch_offset)` |
-| 40 | Zoom | Movement | YES [x] | `EventKey`, `CameraFovSet` |
-| 41 | FOV Changer | Movement | YES [x] | `CameraFovSet` |
-| 42 | View Bobbing Control | Movement | NEEDS_OP | Proposed: `ViewBobSet(amount: f32)` |
-| 43 | Sensitivity Preset | Movement | NEEDS_OP | Proposed: `InputSensitivitySet(value: f32)` |
-| 44 | Fullbright | Visual | NEEDS_OP | Proposed: `GammaOverrideSet(value: f32)` |
-| 45 | Time Changer | Visual | YES [x] | `WorldTimeOverride` / client time op |
-| 46 | Weather Changer | Visual | NEEDS_OP | Proposed: `WeatherOverrideSet(mode: Clear/Rain/Thunder)` |
-| 47 | Motion Blur | Visual | NO | Requires dedicated host post-process pipeline |
-| 48 | Block Overlay | Visual | YES [x] | `Raycast`, `WorldToScreen`, `UiSubmit` |
-| 49 | Chunk Borders | Visual | YES [x] | `game::position`, `WorldToScreen`, `UiSubmit` |
-| 50 | Entity Culling Hint | Visual | YES [x] | `EntitiesNearby`, `WorldToScreen`, `UiSubmit` |
-| 51 | Item Physics | Visual | NO | Native item-entity render matrix not exposed to WASM |
-| 52 | No Fog | Visual | NEEDS_OP | Proposed: `FogSetEnabled(enabled: bool)` |
-| 53 | Vignette Control | Visual | NO | Fixed host vignette shader pass |
-| 54 | Paperdoll | Visual | NEEDS_OP | Proposed: `UiDrawEntityModel(entity_id, x, y, scale, yaw, pitch)` |
-| 55 | Nametag Scale | Visual | NEEDS_OP | Proposed: `NametagSetStyle(scale: f32, show_self: bool)` |
-| 56 | Cape / Cosmetics Preview | Visual | NO | Account/asset cosmetic mesh pipeline not exposed |
-| 57 | Screenshot Enhancer | Visual | YES [x] | `TakeScreenshot`, `UiSubmit` |
-| 58 | Color Saturation | Visual | NO | Post-process color grading pass not exposed |
-| 59 | Particle Multiplier | Visual | NEEDS_OP | Proposed: `ParticleDensitySet(scale: f32)` |
-| 60 | Waypoints | Utility | YES [x] | `StorageGet`/`StorageSet`, `WorldToScreen`, `UiSubmit` |
-| 61 | Quick Commands | Utility | YES [x] | `EventKey`, `ChatSend` |
-| 62 | Auto Text | Utility | YES [x] | `EventKey`, `ChatSend` |
-| 63 | Config Profiles | Utility | YES [x] | `StorageGet`, `StorageSet`, `StorageList` |
-| 64 | Screenshot Sound | Utility | YES [x] | `AudioPlay` / sound op |
-| 65 | Notification Center | Utility | YES [x] | `EventFrame`, `UiSubmit` |
-| 66 | Click GUI Keybind | Utility | YES [x] | `EventKey`, `ScreenOpenCustom`, `ScreenCloseCustom` |
-| 67 | HUD Editor Snap | Utility | YES [x] | `ScreenRender`, `EventMouseButton`, `UiSubmit` |
-| 68 | Stream Mode | Utility | YES [x] | `EventChat`, `UiSubmit` |
-| 69 | Raw Input Toggle | Utility | NO | OS window raw-input mode managed outside plugin sandbox |
-| 70 | FPS Limiter Hint | Utility | NO | Swapchain pacing/vsync limiter managed by host engine |
-| 71 | Auto Reconnect Prompt | Utility | NEEDS_OP | Proposed: `NetReconnect()` |
-| 72 | Light Level Overlay | World | NEEDS_OP | Proposed: `WorldLightBatch(origin, radius)` |
-| 73 | Spawn Sphere Hint | World | YES [x] | `game::position`, `WorldToScreen`, `UiSubmit` |
-| 74 | Sign Editor Helper | World | NEEDS_OP | Proposed: `SignTextSet(pos, lines[4])` |
-| 75 | Book Formatter | World | NEEDS_OP | Proposed: `BookPageSet(slot, page, text)` |
-| 76 | Container Search | World | NEEDS_OP | Proposed: `ContainerGetSlots(window_id)` |
-| 77 | Durability Alert | World | YES [x] | `InventoryGet`, `UiSubmit` |
-| 78 | Chat Timestamps | Chat | YES [x] | `EventChat`, `ChatAddLocal` |
-| 79 | Chat Compact | Chat | YES [x] | `EventChat`, `ChatAddLocal` |
-| 80 | Chat Highlight | Chat | YES [x] | `EventChat`, `AudioPlay`, `UiSubmit` |
-| 81 | Chat Copy | Chat | NEEDS_OP | Proposed: `ClipboardSet(text: str)` |
-| 82 | Sound Volume Boost | Misc | NO | Global audio mixer gain graph not exposed to plugins |
-| 83 | About / Diagnostics | Misc | YES [x] | `UiSubmit`, `ScreenOpenCustom`, plugin metadata |
+---
+
+## HUD (32)
+
+| Module ID | Name | Status | Notes |
+|---|---|---|---|
+| `fps` | FPS | WORKING | |
+| `cps` | CPS | WORKING | |
+| `keystrokes` | Keystrokes | WORKING | |
+| `coords` | Coordinates | WORKING | |
+| `direction` | DirectionHUD | WORKING | |
+| `ping` | Ping Counter | WORKING | |
+| `clock` | Clock | WORKING | |
+| `stopwatch` | Stopwatch | WORKING | `F8` toggle, `/sw` reset |
+| `combo` | Combo | UNTESTED | `EventDamage` has no `attacker` ID |
+| `potion_effects` | PotionHUD | WORKING | |
+| `inventory_hud` | Inventory HUD | WORKING | |
+| `arrow_counter` | Arrow Counter | WORKING | |
+| `speedometer` | Speed Display | WORKING | |
+| `server_ip` | IP Display | WORKING | |
+| `waila` | WAILA | WORKING | |
+| `break_progress` | Break Progress | WORKING | |
+| `entity_counter` | Entity Counter | WORKING | |
+| `experience_info` | Experience Info | WORKING | |
+| `height_limit` | Height Limit Warning | WORKING | |
+| `saturation_hud` | Saturation HUD | WORKING | |
+| `totem_counter` | Totem Counter | WORKING | |
+| `pot_counter` | Pot Counter | WORKING | |
+| `session_stats` | Session Stats | WORKING | |
+| `pack_display` | Pack Display | WORKING | |
+| `subtitles` | Subtitles | WORKING | |
+| `mouse_strokes` | Mouse Strokes | WORKING | |
+| `tnt_timer` | TNT Timer | WORKING | |
+| `durability_alert` | Durability Warning | WORKING | |
+| `smooth_hotbar` | Smooth Hotbar | WORKING | |
+| `item_tracker` | Item Tracker | WORKING | |
+| `item_restock_alert` | Item Restock Alert | WORKING | |
+
+## Combat (7)
+
+| Module ID | Name | Status | Notes |
+|---|---|---|---|
+| `reach_display` | Reach Counter | WORKING | |
+| `jump_reset` | Jump Reset Timer | WORKING | |
+| `cps_limiter` | CPS Limiter | WORKING | |
+| `hit_ping` | Hit Ping | WORKING | |
+| `opponent_reach` | Opponent Reach | UNTESTED | Estimated (no `attacker` ID on `EventDamage`) |
+| `crystal_optimizer` | Crystal Optimizer | WORKING | |
+| `instant_hurt_animation` | Instant Hurt Animation | WORKING | |
+
+## Movement & Input (12)
+
+| Module ID | Name | Status | Notes |
+|---|---|---|---|
+| `bow_sensitivity` | Bow Sensitivity | WORKING | |
+| `toggle_sprint` | Toggle Sprint | WORKING | |
+| `toggle_sneak` | Toggle Sneak | WORKING | |
+| `autosprint` | AutoSprint | WORKING | |
+| `null_movement` | Null Movement | WORKING | |
+| `freelook` | FreeLook | WORKING | |
+| `snaplook` | SnapLook | WORKING | |
+| `sensitivity_mult` | Sensitivity Multiplier | WORKING | |
+| `disable_mouse_wheel` | Disable Mouse Wheel | WORKING | |
+| `quick_commands` | Command Hotkey | WORKING | |
+| `auto_text` | Text Hotkey | WORKING | |
+| `modern_handling` | Modern Handling | WORKING | |
+
+## Visual (12)
+
+| Module ID | Name | Status | Notes |
+|---|---|---|---|
+| `fullbright` | Fullbright | WORKING | Uses native `client_fullbright_set` (no post-process gamma washout) |
+| `low_health` | Low Health | WORKING | |
+| `chunk_borders` | Chunk Border | WORKING | |
+| `block_outline` | Block Outline | WORKING | `Match Block Shape` verified working (uses block ID heuristics) |
+| `crosshair` | Custom Crosshair | WORKING | Freehand `15x15` editor (drag-scroll bug fixed in PR #5) |
+| `hitbox` | Hitbox | WORKING | |
+| `fov_changer` | FOV Changer | WORKING | `java_dynamic_fov` was removed |
+| `view_bobbing` | Minimal View Bobbing | WORKING | |
+| `gui_scale_mod` | GUI Scale | WORKING | |
+| `cinematic_camera` | Cinematic Camera | WORKING | |
+| `elytra_roll` | Elytra Roll | WORKING | |
+| `color_saturation` | Color Saturation | WORKING | |
+
+## Render (10)
+
+| Module ID | Name | Status | Notes |
+|---|---|---|---|
+| `env_changer` | Time & Weather | WORKING | Time, Weather, No Fog, and Snowfall verified working |
+| `flow` | Flow | WORKING | |
+| `hurt_color` | Hurt Color | WORKING | |
+| `glint_colorizer` | Glint Colorizer | WORKING | Verified working in-game |
+| `skin_stealer` | Skin Stealer | UNTESTED | PR #7 (`/skin <name\|clear>`); needs Perlin `a62cfedf4`+ for `Op::SkinImageGet` |
+| `item_physics` | Item Physics | WORKING | |
+| `movement_trail` | Movement Trail | WORKING | |
+| `swing_animations` | Swing Animations | WORKING | |
+| `view_model` | View Model | WORKING | |
+| `waypoints` | Waypoints | WORKING | |
+
+## Server (7)
+
+| Module ID | Name | Status | Notes |
+|---|---|---|---|
+| `auto_gg` | Auto GG | WORKING | |
+| `death_logger` | Death Logger | WORKING | |
+| `player_notifier` | Player Notifier | WORKING | |
+| `hive_connection` | Hive Connection | WORKING | |
+| `hive_statistics` | Hive Statistics | WORKING | |
+| `hive_utils` | Hive Utils | WORKING | |
+| `zeqa_utils` | Zeqa Utils | WORKING | |
+
+## Utility (10)
+
+| Module ID | Name | Status | Notes |
+|---|---|---|---|
+| `auto_perspective` | Auto Perspective | WORKING | |
+| `chat_enter_behavior` | Chat Enter Behavior | WORKING | |
+| `clear_chat` | Clear Chat History | WORKING | |
+| `chat_compact` | Compact Chat | WORKING | |
+| `discord_rpc` | Discord RPC | WORKING | |
+| `eye_break` | Eye Break | WORKING | |
+| `message_logger` | Message Logger | WORKING | |
+| `mute_chat` | Mute Chat | WORKING | |
+| `nick` | Nick | WORKING | |
+| `stream_mode` | Stream Mode | WORKING | |
