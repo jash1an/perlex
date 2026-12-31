@@ -101,6 +101,7 @@ std::vector<ModuleDef> build_modules() {
     add(v, "flow", "Flow", "Smooth first-person swing curves and subtle motion", "sword.png", Category::Render, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "hurt_color", "Hurt Color", "Customize damage tint color on skin and armor", "heart.png", Category::Render, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "glint_colorizer", "Glint Colorizer", "Customize enchantment glint color, opacity, speed, scale, and texture", "star_on.png", Category::Render, Compat::Yes, false, false, false, 0, 0, 0, 0);
+    add(v, "skin_stealer", "Skin Stealer", "Copy another player's skin onto yourself (/skin <name>)", "eye.png", Category::Render, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "item_physics", "Item Physics", "Rotate dropped items on ground", "physics.png", Category::Render, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "movement_trail", "Movement Trail", "Leaves a fading 3D trail behind your path", "waypoint.png", Category::Render, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "swing_animations", "Swing Animations", "Customizes first-person swing animation speed", "sword.png", Category::Render, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -243,6 +244,7 @@ std::vector<ModuleDef> build_modules() {
         {"fullbright", "Brightens dark caves and night scenes via client fullbright and gamma boost.", {float_s("Gamma", 25.0f, 1.0f, 25.0f)}},
         {"hurt_color", "Overrides the damage tint applied to skin and armor layers.", {color_s("Color", Rgba{255, 40, 40, 90}), bool_s("Tint Skin", true), bool_s("Tint Armor", true), bool_s("Separate Armor Color", false), color_s("Armor Color", Rgba{255, 40, 40, 90}), bool_s("Screen Flash", false)}},
         {"glint_colorizer", "Colorizes item and armor enchantment glints with optional custom texture.", {color_s("Color", Rgba{168, 85, 247, 255}), bool_s("Chroma", false), float_s("Opacity", 0.85f, 0.0f, 1.0f), float_s("Speed", 1.0f, 0.0f, 10.0f), float_s("Scale", 1.0f, 0.1f, 10.0f), bool_s("Apply Items", true), bool_s("Apply Armor", true), text_s("Custom Texture", "")}},
+        {"skin_stealer", "Copies another player's skin onto your local player using /skin <name> or the Target Player setting (requires API rev 26+).", {text_s("Target Player", ""), bool_s("Clear on Disable", true)}},
         {"color_saturation", "Adjusts post-process screen saturation, contrast, and brightness.", {float_s("Saturation", 1.25f, 0.0f, 2.5f), float_s("Contrast", 1.0f, 0.5f, 2.0f), float_s("Brightness", 0.0f, -0.5f, 0.5f)}},
         {"env_changer", "Overrides client time, weather, fog, and renders falling snow particles.", {bool_s("Custom Time", true), float_s("Time (ticks)", 6000.0f, 0.0f, 24000.0f), bool_s("Custom Weather", true), float_s("Rain Intensity", 0.0f, 0.0f, 1.0f), float_s("Lightning Intensity", 0.0f, 0.0f, 1.0f), bool_s("No Fog", false), bool_s("Snowfall", false), float_s("Snowfall Intensity", 0.5f, 0.1f, 1.0f)}},
         {"smooth_hotbar", "Smoothly slides the hotbar selection box across slots when switching items.", {float_s("Follow Speed", 18.0f, 1.0f, 40.0f)}},

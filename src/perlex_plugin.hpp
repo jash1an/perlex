@@ -480,6 +480,10 @@ private:
     std::string update_version_;
     std::string update_url_ = "https://github.com/jash1an/perlex/releases/latest";
     std::string update_status_;
+    bool skin_stolen_ = false;
+    std::string stolen_skin_name_;
+    void steal_skin(std::string_view target_name);
+    void clear_stolen_skin();
 };
 
 } // namespace perlex
