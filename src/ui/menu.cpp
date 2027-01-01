@@ -1189,6 +1189,15 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
         for (size_t i = 0; i < m.settings.size(); ++i) {
             const auto& s = m.settings[i];
             if (m.id == "crosshair" && s.name == "Bitmap") continue;
+            if (m.id == "nametags" && s.name == "Nametag Text") {
+                const float nt_target = setting_bool("nametags", "Custom Nametag", false) ? 1.0f : 0.0f;
+                const float nt_k = 1.0f - std::exp(-16.0f * frame_dt_);
+                nt_custom_anim_ += (nt_target - nt_custom_anim_) * nt_k;
+                if (std::abs(nt_target - nt_custom_anim_) < 0.01f)
+                    nt_custom_anim_ = nt_target;
+                if (nt_custom_anim_ <= 0.02f)
+                    continue;
+            }
             if (focus_setting_idx_ == static_cast<int>(i) && insp_open_) {
                 float row_h = (s.kind == SettingKind::Text) ? 28.0f : (s.kind == SettingKind::Float ? 26.0f : 16.0f);
                 gfx_rounded_rect(dx + 5.0f, sy - 2.0f, insp_w - 10.0f, row_h, 3.0f, pal::accent.with_alpha(30));

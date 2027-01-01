@@ -177,6 +177,11 @@ void PerlexPlugin::onDisable(Context&) {
     (void)perlin::api::glint_override(abi::GlintOverrideData{});
     if (skin_stolen_)
         clear_stolen_skin();
+    if (nt_third_person_saved_) {
+        if (!saved_third_person_nametag_.empty())
+            (void)perlin::api::option_set("thirdPersonNametag", saved_third_person_nametag_);
+        nt_third_person_saved_ = false;
+    }
     if (gui_scale_applied_ && !saved_gui_scale_.empty()) {
         (void)perlin::api::option_set("guiScale", saved_gui_scale_);
         gui_scale_applied_ = false;
@@ -933,6 +938,16 @@ perlin::Flow PerlexPlugin::onChatReceived(const abi::EventChat& e) {
         if (mode.empty() || contains_ci(e.message, mode)) {
             (void)act::say("/accept");
             push_toast("Accepted Zeqa duel");
+        }
+    }
+    if (is_enabled("nametags") && setting_bool("nametags", "Custom Nametag", false)) {
+        std::string custom = setting_text("nametags", "Nametag Text", "");
+        if (!custom.empty()) {
+            if (auto p = game::player(); p && !p->name.empty() && e.message.find(p->name) != std::string::npos) {
+                std::string replaced = replace_tok(e.message, p->name, custom);
+                (void)perlin::api::local_message(std::move(replaced));
+                return perlin::Flow::cancel;
+            }
         }
     }
     return perlin::Flow::pass;
