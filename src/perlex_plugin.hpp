@@ -482,6 +482,9 @@ private:
     std::string update_status_;
     bool skin_stolen_ = false;
     std::string stolen_skin_name_;
+    bool nt_third_person_saved_ = false;
+    std::string saved_third_person_nametag_;
+    float nt_custom_anim_ = 0.0f;
     void steal_skin(std::string_view target_name);
     void clear_stolen_skin();
 };

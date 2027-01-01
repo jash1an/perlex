@@ -285,7 +285,7 @@ void PerlexPlugin::apply_render_ops() {
             was_nick = false;
         }
     }
-    // 2d. Nametags -> NameTagSet (0x9BC9, rev26)
+    // 2d. Nametags -> NameTagSet (0x9BC9, rev26) + avoid clashing with Perlin's thirdPersonNametag
     {
         static bool was_nt = false;
         if (is_enabled("nametags")) {
@@ -305,12 +305,27 @@ void PerlexPlugin::apply_render_ops() {
             }
             st.ticks = 4;
             (void)perlin::api::name_tag_set(st);
+            if (st.self && !nt_third_person_saved_) {
+                if (auto opt = perlin::api::option_get("thirdPersonNametag"))
+                    saved_third_person_nametag_ = opt->value;
+                nt_third_person_saved_ = true;
+                (void)perlin::api::option_set("thirdPersonNametag", "false");
+            } else if (!st.self && nt_third_person_saved_) {
+                if (!saved_third_person_nametag_.empty())
+                    (void)perlin::api::option_set("thirdPersonNametag", saved_third_person_nametag_);
+                nt_third_person_saved_ = false;
+            }
             was_nt = true;
         } else if (was_nt) {
             abi::NameTagStyle st{};
             st.actor = 0;
             st.ticks = 0;
             (void)perlin::api::name_tag_set(st);
+            if (nt_third_person_saved_) {
+                if (!saved_third_person_nametag_.empty())
+                    (void)perlin::api::option_set("thirdPersonNametag", saved_third_person_nametag_);
+                nt_third_person_saved_ = false;
+            }
             was_nt = false;
         }
     }
