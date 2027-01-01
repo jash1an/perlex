@@ -285,6 +285,35 @@ void PerlexPlugin::apply_render_ops() {
             was_nick = false;
         }
     }
+    // 2d. Nametags -> NameTagSet (0x9BC9, rev26)
+    {
+        static bool was_nt = false;
+        if (is_enabled("nametags")) {
+            abi::NameTagStyle st{};
+            st.actor = 0;
+            st.self = setting_bool("nametags", "Show Own in 3rd Person", true);
+            st.hidden = setting_bool("nametags", "Hide All Nametags", false);
+            st.scale = std::clamp(setting_float("nametags", "Scale", 1.0f), 0.5f, 3.0f);
+            st.dy = std::clamp(setting_float("nametags", "Height Offset", 0.0f), -0.5f, 1.5f);
+            st.customBackground = setting_bool("nametags", "Custom Background", false);
+            if (st.customBackground)
+                st.background = pack_argb(setting_color("nametags", "Background Color", Rgba{0, 0, 0, 128}));
+            if (setting_bool("nametags", "Custom Nametag", false)) {
+                std::string custom = setting_text("nametags", "Nametag Text", "");
+                if (!custom.empty())
+                    st.text = custom;
+            }
+            st.ticks = 4;
+            (void)perlin::api::name_tag_set(st);
+            was_nt = true;
+        } else if (was_nt) {
+            abi::NameTagStyle st{};
+            st.actor = 0;
+            st.ticks = 0;
+            (void)perlin::api::name_tag_set(st);
+            was_nt = false;
+        }
+    }
     // 3. Hurt Color -> HurtColorOverride (0x10B7, rev13)
     {
         static bool was_hurt = false;
