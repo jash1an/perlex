@@ -825,6 +825,37 @@ void PerlexPlugin::onInteract(const abi::EventInteract& e) {
         instant_hurt_ent_ = e.entity;
         instant_hurt_until_ = now_ + dur_s;
     }
+    if (is_enabled("hit_particles")) {
+        if (auto ent = game::entity(e.entity)) {
+            const int kind = setting_choice("hit_particles", "Particle Type", 1);
+            const bool always_sharp = setting_bool("hit_particles", "Always Sharpness", true);
+            const uint32_t count = static_cast<uint32_t>(std::clamp(std::lround(setting_float("hit_particles", "Count", 8.0f)), 1L, 30L));
+            const float spread = std::clamp(setting_float("hit_particles", "Spread", 0.4f), 0.0f, 2.0f);
+            const float scale = std::clamp(setting_float("hit_particles", "Scale", 1.0f), 0.2f, 3.0f);
+            const double px = ent->x;
+            const double py = ent->y + 1.1;
+            const double pz = ent->z;
+            auto spawn_one = [&](const char* pname) {
+                abi::ParticleBurst b{};
+                b.particle = pname;
+                b.x = px; b.y = py; b.z = pz;
+                b.vx = 0.0f; b.vy = 0.08f; b.vz = 0.0f;
+                b.spread = spread;
+                b.count = count;
+                b.scale = scale;
+                b.r = 1.0f; b.g = 1.0f; b.b = 1.0f; b.a = 1.0f;
+                if (!perlin::api::particle_burst_spawn(b)) {
+                    (void)perlin::api::particle_spawn({pname, px, py, pz, static_cast<int32_t>(count), spread});
+                }
+            };
+            const char* primary = (kind == 0) ? "minecraft:critical_hit_emitter"
+                                : (kind == 2) ? "minecraft:heart_particle"
+                                              : "minecraft:enchanting_table_particle";
+            spawn_one(primary);
+            if (always_sharp && kind != 1)
+                spawn_one("minecraft:enchanting_table_particle");
+        }
+    }
     {
         auto p = game::player();
         auto ent = game::entity(e.entity);

@@ -67,6 +67,7 @@ std::vector<ModuleDef> build_modules() {
     add(v, "opponent_reach", "Opponent Reach", "Estimates distance of incoming melee hits", "reach.png", Category::Combat, Compat::Yes, false, false, true, 174, 88, 104, 20);
     add(v, "crystal_optimizer", "Crystal Optimizer", "Removes attacked end crystals locally for faster PvP", "sword.png", Category::Combat, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "instant_hurt_animation", "Instant Hurt Animation", "Starts hurt flash on hit immediately", "heart.png", Category::Combat, Compat::Yes, false, false, false, 0, 0, 0, 0);
+    add(v, "hit_particles", "Hit Particles", "Spawns crit, sharpness, or heart particles on every hit", "star_on.png", Category::Combat, Compat::Yes, false, false, false, 0, 0, 0, 0);
 
     // Movement
     add(v, "bow_sensitivity", "Bow Sensitivity", "Adjust sensitivity while drawing a bow", "crosshair.png", Category::Movement, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -294,6 +295,7 @@ std::vector<ModuleDef> build_modules() {
         {"item_tracker", "Displays recent item pickups and drops on your HUD.", {float_s("Hold (s)", 4.0f, 1.0f, 10.0f), float_s("Max Lines", 4.0f, 1.0f, 8.0f)}},
         {"crystal_optimizer", "Removes attacked end crystals locally for faster crystal PvP.", {bool_s("Instant Despawn", true)}},
         {"instant_hurt_animation", "Starts hurt flash tint immediately on melee hit.", {float_s("Flash Duration (ms)", 180.0f, 50.0f, 500.0f)}},
+        {"hit_particles", "Spawns crit, sharpness, or heart particles on any melee hit even without enchantments.", {choice_s("Particle Type", {"Crit", "Sharpness", "Heart"}, 1), bool_s("Always Sharpness", true), float_s("Count", 8.0f, 1.0f, 30.0f), float_s("Spread", 0.4f, 0.0f, 2.0f), float_s("Scale", 1.0f, 0.2f, 3.0f)}},
     });
 
     return v;
