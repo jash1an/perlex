@@ -286,24 +286,18 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
             auto r = perlin::api::input_down(act);
             return r ? *r : fallback;
         };
-        const bool null_vert = en_null_move && setting_bool("null_movement", "Vertical Nulling", false) && key_w_ && key_s_;
-        const bool null_horiz = en_null_move && setting_bool("null_movement", "Horizontal Nulling", true) && key_a_ && key_d_;
-        if (!null_vert) {
-            bool nw = poll_down(kKeyFwd, key_w_);
-            bool ns = poll_down(kKeyBack, key_s_);
-            if (nw && !key_w_) last_vert_fwd_ = true;
-            if (ns && !key_s_) last_vert_fwd_ = false;
-            key_w_ = nw;
-            key_s_ = ns;
-        }
-        if (!null_horiz) {
-            bool na = poll_down(kKeyLeft, key_a_);
-            bool nd = poll_down(kKeyRight, key_d_);
-            if (na && !key_a_) last_horiz_right_ = false;
-            if (nd && !key_d_) last_horiz_right_ = true;
-            key_a_ = na;
-            key_d_ = nd;
-        }
+        const bool nw = poll_down(kKeyFwd, key_w_);
+        const bool ns = poll_down(kKeyBack, key_s_);
+        if (nw && !key_w_) last_vert_fwd_ = true;
+        if (ns && !key_s_) last_vert_fwd_ = false;
+        key_w_ = nw;
+        key_s_ = ns;
+        const bool na = poll_down(kKeyLeft, key_a_);
+        const bool nd = poll_down(kKeyRight, key_d_);
+        if (na && !key_a_) last_horiz_right_ = false;
+        if (nd && !key_d_) last_horiz_right_ = true;
+        key_a_ = na;
+        key_d_ = nd;
         bool nj = poll_down(kKeyJump, key_space_);
         if (nj && !key_space_) {
             if (en_session_stats)
@@ -338,15 +332,25 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
             io.sneak = true;
             send_io = true;
         }
-        if (is_enabled("null_movement")) {
-            if (setting_bool("null_movement", "Horizontal Nulling", true) && key_a_ && key_d_) {
-                io.strafe = last_horiz_right_ ? 1.0f : -1.0f;
-                send_io = true;
-            }
-            if (setting_bool("null_movement", "Vertical Nulling", false) && key_w_ && key_s_) {
-                io.forward = last_vert_fwd_ ? 1.0f : -1.0f;
-                send_io = true;
-            }
+        static bool was_move_override = false;
+        const bool null_h = en_null_move && setting_bool("null_movement", "Horizontal Nulling", true) && key_a_ && key_d_;
+        const bool null_v = en_null_move && setting_bool("null_movement", "Vertical Nulling", false) && key_w_ && key_s_;
+        if (null_h || null_v) {
+            abi::MoveInput mi{};
+            if (auto cur = perlin::api::move_input_get())
+                mi = cur->input;
+            mi.active = true;
+            if (null_h)
+                mi.strafe = last_horiz_right_ ? 1.0f : -1.0f;
+            if (null_v)
+                mi.forward = last_vert_fwd_ ? 1.0f : -1.0f;
+            (void)perlin::api::move_input_set(mi, 3);
+            was_move_override = true;
+        } else if (was_move_override) {
+            abi::MoveInput clear_mi{};
+            clear_mi.active = false;
+            (void)perlin::api::move_input_set(clear_mi, 0);
+            was_move_override = false;
         }
         if (send_io) {
             io.ticks = 3;
@@ -363,6 +367,9 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         clear_io.ticks = 0;
         (void)perlin::api::input_override(clear_io);
         was_input_override_ = false;
+        abi::MoveInput clear_mi{};
+        clear_mi.active = false;
+        (void)perlin::api::move_input_set(clear_mi, 0);
     }
 
     // Keystrokes highlight animation smoothing
