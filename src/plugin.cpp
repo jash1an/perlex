@@ -959,18 +959,6 @@ perlin::Flow PerlexPlugin::onChatReceived(const abi::EventChat& e) {
                 pending_gg_time_ = now_ + d;
         }
     }
-    if (is_enabled("hive_utils") && setting_bool("hive_utils", "Auto Requeue", false) &&
-        (contains_ci(e.message, "Game Over") || contains_ci(e.message, "You died!"))) {
-        (void)act::say("/q");
-    }
-    if (is_enabled("zeqa_utils") && setting_bool("zeqa_utils", "Auto Accept Duels", false) &&
-        contains_ci(e.message, "invited you to a duel")) {
-        std::string mode = setting_text("zeqa_utils", "Filter Mode", "NoDebuff");
-        if (mode.empty() || contains_ci(e.message, mode)) {
-            (void)act::say("/accept");
-            push_toast("Accepted Zeqa duel");
-        }
-    }
     if (is_enabled("nick")) {
         std::string custom = setting_text("nick", "Nickname", "PerlexPlayer");
         if (!custom.empty()) {

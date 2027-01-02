@@ -114,8 +114,6 @@ std::vector<ModuleDef> build_modules() {
     add(v, "player_notifier", "Player Notifier", "Alerts you when watched players join the server", "bell.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "hive_connection", "Hive Connection", "Queries Hive /connection and shows server region", "info.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "hive_statistics", "Hive Statistics", "Tracks and displays Hive mini-game stats", "list.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "hive_utils", "Hive Utils", "Hive auto-requeue and map vote helpers", "mods.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "zeqa_utils", "Zeqa Utils", "Auto-accepts selected Zeqa duel invitations", "sword.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
 
     // Utility
     add(v, "auto_perspective", "Auto Perspective", "Switch perspective automatically on actions", "camera.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -302,8 +300,6 @@ std::vector<ModuleDef> build_modules() {
         {"instant_hurt_animation", "Starts hurt flash tint immediately on melee hit.", {float_s("Flash Duration (ms)", 180.0f, 50.0f, 500.0f)}},
         {"hive_connection", "Sends /connection on Hive and displays server region.", {bool_s("Auto Query On Join", true)}},
         {"hive_statistics", "Tracks Hive mini-game kills, wins, and streaks.", {bool_s("Show HUD Summary", false)}},
-        {"hive_utils", "Provides Hive auto-requeue and map vote announcements.", {bool_s("Auto Requeue", false), bool_s("Announce Map Vote", true)}},
-        {"zeqa_utils", "Auto-accepts selected Zeqa duel invitations.", {bool_s("Auto Accept Duels", false), text_s("Filter Mode", "NoDebuff")}},
     });
 
     return v;
