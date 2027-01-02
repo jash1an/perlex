@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -16,7 +17,11 @@ namespace perlex {
 
 class PerlexPlugin : public Plugin {
 public:
-    PerlexPlugin() : modules_(build_modules()) {}
+    PerlexPlugin() : modules_(build_modules()) {
+        module_index_.reserve(modules_.size() * 2);
+        for (size_t i = 0; i < modules_.size(); ++i)
+            module_index_.emplace(modules_[i].id, i);
+    }
 
     void registerCommands(Context& ctx) override;
     void onEnable(Context& ctx) override;
@@ -30,6 +35,8 @@ public:
     perlin::Flow onChatReceived(const abi::EventChat& e) ;
     void onKey(const abi::EventKey& e) ;
     static std::string key_name_from_raw(int key) ;
+    static perlin::Key key_from_name(std::string_view name);
+    void sync_module_keybind(size_t idx);
     void onTextInput(const abi::EventText& e) ;
     perlin::Flow onKeyRaw(const abi::EventKeyRaw& e) ;
     void onMouseMove(const abi::EventMouseMove& e) ;
@@ -187,7 +194,9 @@ private:
     bool search_focused_ = false;
     int clock_offset_min_ = 0;
     std::optional<perlin::input::Grab> grab_;
+    Context* ctx_ = nullptr;
     std::vector<ModuleDef> modules_;
+    std::unordered_map<std::string_view, size_t> module_index_;
     Page page_ = Page::Cards;
     Category filter_cat_ = Category::All;
     std::string search_;
@@ -221,6 +230,8 @@ private:
     double now_ = 0.0;
     double last_poll_time_ = -1.0;
     double last_attack_time_ = 0.0;
+    uint64_t instant_hurt_ent_ = 0;
+    double instant_hurt_until_ = 0.0;
     double last_reach_time_ = 0.0;
     double sw_elapsed_ = 0.0;
     bool sw_running_ = false;
@@ -302,6 +313,7 @@ private:
     float session_peak_spd_ = 0.0f;
     double last_pack_check_ = -10.0;
     std::vector<abi::PackEntry> cached_packs_;
+    std::vector<abi::PackDetails> cached_pack_details_;
     double last_pn_check_ = -10.0;
     std::vector<std::string> notified_players_;
     std::string chat_log_buf_;
@@ -433,6 +445,7 @@ private:
     std::vector<std::string> custom_bg_files_;
     std::vector<std::string> custom_font_files_;
     int capturing_module_ = -1;
+    bool capturing_steal_key_ = false;
     int editing_hex_slot_ = -1;
     int editing_setting_mod_ = -1;
     int editing_setting_idx_ = -1;
@@ -485,7 +498,7 @@ private:
     bool nt_third_person_saved_ = false;
     std::string saved_third_person_nametag_;
     float nt_custom_anim_ = 0.0f;
-    void steal_skin(std::string_view target_name);
+    void steal_skin(std::string_view target_name, uint64_t entity_id_override = 0);
     void clear_stolen_skin();
 };
 

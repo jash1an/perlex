@@ -67,6 +67,7 @@ std::vector<ModuleDef> build_modules() {
     add(v, "opponent_reach", "Opponent Reach", "Estimates distance of incoming melee hits", "reach.png", Category::Combat, Compat::Yes, false, false, true, 174, 88, 104, 20);
     add(v, "crystal_optimizer", "Crystal Optimizer", "Removes attacked end crystals locally for faster PvP", "sword.png", Category::Combat, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "instant_hurt_animation", "Instant Hurt Animation", "Starts hurt flash on hit immediately", "heart.png", Category::Combat, Compat::Yes, false, false, false, 0, 0, 0, 0);
+    add(v, "hit_particles", "Hit Particles", "Spawns crit, sharpness, or heart particles on every hit", "star_on.png", Category::Combat, Compat::Yes, false, false, false, 0, 0, 0, 0);
 
     // Movement
     add(v, "bow_sensitivity", "Bow Sensitivity", "Adjust sensitivity while drawing a bow", "crosshair.png", Category::Movement, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -80,7 +81,6 @@ std::vector<ModuleDef> build_modules() {
     add(v, "disable_mouse_wheel", "Disable Mouse Wheel", "Disables mouse wheel hotbar scrolling", "cursor.png", Category::Movement, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "quick_commands", "Command Hotkey", "Runs saved command groups from hotkeys", "keyboard.png", Category::Input, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "auto_text", "Text Hotkey", "Sends saved chat lines from hotkeys", "chat.png", Category::Input, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "modern_handling", "Modern Handling", "Modern keybind handling for Perlin input", "keyboard.png", Category::Input, Compat::Yes, false, false, false, 0, 0, 0, 0);
 
     // Visual
     add(v, "fullbright", "Fullbright", "Boost gamma / night brightness", "fullbright.png", Category::Visual, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -113,14 +113,9 @@ std::vector<ModuleDef> build_modules() {
     add(v, "auto_gg", "Auto GG", "Send GG on match end", "chat.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "death_logger", "Death Logger", "Logs death coordinates to chat and optional death waypoint", "skull.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "player_notifier", "Player Notifier", "Alerts you when watched players join the server", "bell.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "hive_connection", "Hive Connection", "Queries Hive /connection and shows server region", "info.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "hive_statistics", "Hive Statistics", "Tracks and displays Hive mini-game stats", "list.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "hive_utils", "Hive Utils", "Hive auto-requeue and map vote helpers", "mods.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "zeqa_utils", "Zeqa Utils", "Auto-accepts selected Zeqa duel invitations", "sword.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
 
     // Utility
     add(v, "auto_perspective", "Auto Perspective", "Switch perspective automatically on actions", "camera.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "chat_enter_behavior", "Chat Enter Behavior", "Controls whether chat stays open after sending", "chat.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "clear_chat", "Clear Chat History", "Clears local chat lines with a hotkey or /clearchat", "chat.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "chat_compact", "Compact Chat", "Deduplicate repeated messages", "chat.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "discord_rpc", "Discord RPC", "Displays Perlex Rich Presence status on Discord", "info.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -245,12 +240,12 @@ std::vector<ModuleDef> build_modules() {
         {"fullbright", "Brightens dark caves and night scenes via client fullbright and gamma boost.", {float_s("Gamma", 25.0f, 1.0f, 25.0f)}},
         {"hurt_color", "Overrides the damage tint applied to skin and armor layers.", {color_s("Color", Rgba{255, 40, 40, 90}), bool_s("Tint Skin", true), bool_s("Tint Armor", true), bool_s("Separate Armor Color", false), color_s("Armor Color", Rgba{255, 40, 40, 90}), bool_s("Screen Flash", false)}},
         {"glint_colorizer", "Colorizes item and armor enchantment glints with optional custom texture.", {color_s("Color", Rgba{168, 85, 247, 255}), bool_s("Chroma", false), float_s("Opacity", 0.85f, 0.0f, 1.0f), float_s("Speed", 1.0f, 0.0f, 10.0f), float_s("Scale", 1.0f, 0.1f, 10.0f), bool_s("Apply Items", true), bool_s("Apply Armor", true), text_s("Custom Texture", "")}},
-        {"skin_stealer", "Copies another player's skin onto your local player using /skin <name> or the Target Player setting (requires API rev 26+).", {text_s("Target Player", ""), bool_s("Clear on Disable", true)}},
+        {"skin_stealer", "Copies another player's skin using an adjustable Steal Key, /skin <name|clear>, or Target Player (requires API rev 26+).", {text_s("Target Player", ""), text_s("Steal Key", "M"), bool_s("Apply to Self", true), bool_s("Save PNG", true), bool_s("Copy Path", false), bool_s("Notifications", true), bool_s("Clear on Disable", true)}},
         {"color_saturation", "Adjusts post-process screen saturation, contrast, and brightness.", {float_s("Saturation", 1.25f, 0.0f, 2.5f), float_s("Contrast", 1.0f, 0.5f, 2.0f), float_s("Brightness", 0.0f, -0.5f, 0.5f)}},
         {"env_changer", "Overrides client time, weather, fog, and renders falling snow particles.", {bool_s("Custom Time", true), float_s("Time (ticks)", 6000.0f, 0.0f, 24000.0f), bool_s("Custom Weather", true), float_s("Rain Intensity", 0.0f, 0.0f, 1.0f), float_s("Lightning Intensity", 0.0f, 0.0f, 1.0f), bool_s("No Fog", false), bool_s("Snowfall", false), float_s("Snowfall Intensity", 0.5f, 0.1f, 1.0f)}},
         {"smooth_hotbar", "Smoothly slides the hotbar selection box across slots when switching items.", {float_s("Follow Speed", 18.0f, 1.0f, 40.0f)}},
         {"block_outline", "Customizes targeted block 3D outline, overlay, line width, gradient, and rainbow cycling.", {bool_s("Outline", true), bool_s("Match Block Shape", true), bool_s("Outline Through Blocks", false), float_s("Outline Width", 0.015f, 0.002f, 0.12f), color_s("Outline Color", Rgba::white), bool_s("Outline RGB", false), bool_s("Overlay", false), bool_s("Full Overlay", false), color_s("Overlay Color", Rgba{255, 255, 255, 150}), bool_s("Overlay RGB", false), bool_s("Gradient Mode", false), color_s("Gradient Color", Rgba{56, 189, 248, 255}), float_s("Gradient Frequency", 1.0f, 0.5f, 5.0f), float_s("Gradient Speed", 1.0f, 0.0f, 5.0f), bool_s("Gradient Right to Left", false)}},
-        {"nametags", "Customizes nametag scale, height offset, background box, third-person self tag, and client-side custom nametag (also replaces your name in chat).", {bool_s("Show Own in 3rd Person", true), bool_s("Hide All Nametags", false), float_s("Scale", 1.0f, 0.5f, 3.0f), float_s("Height Offset", 0.0f, -0.5f, 1.5f), bool_s("Custom Background", false), color_s("Background Color", Rgba{0, 0, 0, 128}), bool_s("Custom Nametag", false), text_s("Nametag Text", "")}},
+        {"nametags", "Customizes nametag scale, height offset, background box, and third-person self tag.", {bool_s("Show Own in 3rd Person", true), bool_s("Hide All Nametags", false), float_s("Scale", 1.0f, 0.5f, 3.0f), float_s("Height Offset", 0.0f, -0.5f, 1.5f), bool_s("Custom Background", false), color_s("Background Color", Rgba{0, 0, 0, 128})}},
         {"item_physics", "Tilts and spins dropped items with configurable angular velocity and air drag.", {float_s("Spin Strength", 8.0f, 0.0f, 15.0f), float_s("Motion Influence", 1.0f, 0.0f, 3.0f), float_s("Air Drag", 3.0f, 0.0f, 12.0f), float_s("Wobble", 0.35f, 0.0f, 1.0f), float_s("Item Y Offset", 0.0f, -0.5f, 0.5f)}},
         {"chunk_borders", "Renders 3D chunk perimeter, intermediate grid, and subchunk boundary lines.", {float_s("Horizontal Line Spacing", 2.0f, 1.0f, 16.0f), float_s("Vertical Line Spacing", 2.0f, 1.0f, 16.0f), float_s("Line Thickness", 1.5f, 0.5f, 5.0f), color_s("Corner Line Color", Rgba{59, 130, 246, 255}), bool_s("Corner RGB", false), color_s("Main Line Color", Rgba{250, 204, 21, 255}), bool_s("Main RGB", false), color_s("Adjacent Line Color", Rgba{239, 68, 68, 255}), bool_s("Adjacent RGB", false), bool_s("Show Subchunks", true), bool_s("Gradient Mode", false), color_s("Gradient Color", Rgba{56, 189, 248, 255}), float_s("Gradient Speed", 1.0f, 0.0f, 5.0f)}},
         {"waypoints", "Marks saved coordinates with 3D beacon beams and projected HUD tags (/wp).", {bool_s("Show Meters", true), float_s("Distance", 1000.0f, 50.0f, 10000.0f), color_s("Color", Rgba{56, 189, 248, 255}), bool_s("Randomize Waypoint Color", true), float_s("Background Opacity", 0.75f, 0.0f, 1.0f), bool_s("Border", true), float_s("Sides of Beam", 16.0f, 3.0f, 32.0f), float_s("Inner Beam Radius", 0.25f, 0.1f, 0.8f), float_s("Outer Beam Radius", 0.33f, 0.2f, 1.0f), bool_s("Show Through Walls", true)}},
@@ -273,7 +268,7 @@ std::vector<ModuleDef> build_modules() {
         {"pot_counter", "Counts splash potions remaining in your inventory.", {text_s("Text", "Pots: {value}")}},
         {"session_stats", "Tracks elapsed session time, distance traveled, jumps, and speed.", {bool_s("Time", true), bool_s("Distance", true), bool_s("Jumps", true), bool_s("Average Speed", false), bool_s("Peak Speed", false), bool_s("Horizontal Distance", true), bool_s("Vertical Distance", false)}},
         {"tnt_timer", "Projects a live fuse countdown badge above primed TNT.", {text_s("Format", "{time}s"), float_s("Decimal Places", 2.0f, 0.0f, 2.0f), bool_s("Hide When Not Looking", false), float_s("High Threshold (s)", 2.5f, 0.5f, 4.0f), float_s("Mid Threshold (s)", 1.0f, 0.1f, 2.5f)}},
-        {"pack_display", "Lists your active resource packs on screen.", {bool_s("Show Descriptions", false)}},
+        {"pack_display", "Lists active resource packs with optional version, subpack, server badge, count header, descriptions, and filtering.", {bool_s("Show Descriptions", false), bool_s("Show Version", false), bool_s("Show Subpack", true), bool_s("Show Server Badge", true), bool_s("Show Count Header", false), bool_s("Hide Default Pack", false), bool_s("Hide Server Packs", false), float_s("Max Packs", 6.0f, 1.0f, 12.0f)}},
         {"subtitles", "Displays directional captions for nearby game sounds.", {bool_s("Raw Mode", false), float_s("Sound Lifetime", 3.5f, 1.0f, 10.0f), float_s("Max Sounds", 6.0f, 1.0f, 12.0f), bool_s("Fade Out Effect", true)}},
         {"mouse_strokes", "Visualizes mouse look deltas with a fading cursor trail.", {float_s("Cursor Size", 4.0f, 2.0f, 10.0f), bool_s("Square Cursor", false), float_s("Sensitivity", 1.0f, 0.2f, 3.0f), bool_s("Show Trail", true), float_s("Trail Length", 16.0f, 4.0f, 32.0f), color_s("Cursor Color", Rgba::white), color_s("Trail Color", Rgba{56, 189, 248, 220})}},
         {"hit_ping", "Measures round-trip server confirmation time on your last hit.", {text_s("Text", "Hit Ping: {value}ms")}},
@@ -291,20 +286,16 @@ std::vector<ModuleDef> build_modules() {
         {"death_logger", "Logs your coordinates in chat when you die and optionally saves a waypoint.", {bool_s("Death Waypoints", true)}},
         {"eye_break", "Reminds you every 20 minutes to look away from the screen and rest your eyes.", {bool_s("Extreme Mode", false)}},
         {"player_notifier", "Watches comma-separated player names and notifies you when they come online.", {text_s("Players", ""), float_s("Re-check (Seconds)", 5.0f, 2.0f, 30.0f)}},
-        {"nick", "Overrides your local player nametag.", {text_s("Nickname", "PerlexPlayer"), bool_s("Bold", false)}},
+        {"nick", "Overrides your local nametag and replaces your name in incoming chat messages (client-side only).", {text_s("Nickname", "PerlexPlayer"), bool_s("Bold", false)}},
         {"mute_chat", "Suppresses incoming chat messages while enabled.", {}},
         {"message_logger", "Appends incoming chat messages to perlex_chat_log.txt in storage.", {bool_s("Prepend Timestamp", true)}},
         {"clear_chat", "Clears local chat messages via /clearchat.", {}},
         {"flow", "Applies smooth easing and subtle hand motion curves to swings.", {float_s("Curve Strength", 0.7f, 0.0f, 1.5f), float_s("Swing Speed", 1.1f, 0.3f, 2.5f)}},
-        {"chat_enter_behavior", "Controls whether chat stays open or closes after sending.", {choice_s("On Send", {"Close Chat", "Keep Open"}, 0)}},
         {"item_restock_alert", "Shows an alert when a watched item drops below threshold.", {text_s("Item", "arrow"), float_s("Threshold", 16.0f, 1.0f, 64.0f)}},
         {"item_tracker", "Displays recent item pickups and drops on your HUD.", {float_s("Hold (s)", 4.0f, 1.0f, 10.0f), float_s("Max Lines", 4.0f, 1.0f, 8.0f)}},
         {"crystal_optimizer", "Removes attacked end crystals locally for faster crystal PvP.", {bool_s("Instant Despawn", true)}},
         {"instant_hurt_animation", "Starts hurt flash tint immediately on melee hit.", {float_s("Flash Duration (ms)", 180.0f, 50.0f, 500.0f)}},
-        {"hive_connection", "Sends /connection on Hive and displays server region.", {bool_s("Auto Query On Join", true)}},
-        {"hive_statistics", "Tracks Hive mini-game kills, wins, and streaks.", {bool_s("Show HUD Summary", false)}},
-        {"hive_utils", "Provides Hive auto-requeue and map vote announcements.", {bool_s("Auto Requeue", false), bool_s("Announce Map Vote", true)}},
-        {"zeqa_utils", "Auto-accepts selected Zeqa duel invitations.", {bool_s("Auto Accept Duels", false), text_s("Filter Mode", "NoDebuff")}},
+        {"hit_particles", "Spawns crit, sharpness, or heart particles on any melee hit even without enchantments.", {choice_s("Particle Type", {"Crit", "Sharpness", "Heart"}, 1), bool_s("Always Sharpness", true), float_s("Count", 8.0f, 1.0f, 30.0f), float_s("Spread", 0.4f, 0.0f, 2.0f), float_s("Scale", 1.0f, 0.2f, 3.0f)}},
     });
 
     return v;

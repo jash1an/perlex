@@ -196,7 +196,8 @@ enum class HitKind : uint8_t {
     ScanFonts, ModFontStep, MenuBindCapture, HudResize, HudScaleStep, HudSnap, HudGrid, HudDone,
     UpdateNow, UpdateLater,
     CrosshairPixel, CrosshairSymX, CrosshairSymY, CrosshairErase, CrosshairClear,
-    GlintPixel, GlintSymX, GlintSymY, GlintErase, GlintClear
+    GlintPixel, GlintSymX, GlintSymY, GlintErase, GlintClear,
+    SkinStealKeyCapture
 };
 struct HitRegion {
     HitKind kind;

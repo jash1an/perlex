@@ -15,16 +15,14 @@ bool PerlexPlugin::in_game_hud_allowed() const {
 }
 
 const ModuleDef* PerlexPlugin::find_module(std::string_view id) const {
-    for (const auto& m : modules_)
-        if (m.id == id)
-            return &m;
+    if (auto it = module_index_.find(id); it != module_index_.end())
+        return &modules_[it->second];
     return nullptr;
 }
 
 ModuleDef* PerlexPlugin::find_module_mut(std::string_view id) {
-    for (auto& m : modules_)
-        if (m.id == id)
-            return &m;
+    if (auto it = module_index_.find(id); it != module_index_.end())
+        return &modules_[it->second];
     return nullptr;
 }
 
@@ -298,10 +296,10 @@ void PerlexPlugin::apply_render_ops() {
             st.customBackground = setting_bool("nametags", "Custom Background", false);
             if (st.customBackground)
                 st.background = pack_argb(setting_color("nametags", "Background Color", Rgba{0, 0, 0, 128}));
-            if (setting_bool("nametags", "Custom Nametag", false)) {
-                std::string custom = setting_text("nametags", "Nametag Text", "");
-                if (!custom.empty())
-                    st.text = custom;
+            if (is_enabled("nick")) {
+                std::string nick = setting_text("nick", "Nickname", "PerlexPlayer");
+                if (!nick.empty())
+                    st.text = setting_bool("nick", "Bold", false) ? ("\xC2\xA7l" + nick) : nick;
             }
             st.ticks = 4;
             (void)perlin::api::name_tag_set(st);
@@ -329,6 +327,25 @@ void PerlexPlugin::apply_render_ops() {
             was_nt = false;
         }
     }
+    // 2e. Skin Stealer -> auto-apply when Target Player changes and restore on disable
+    {
+        static bool was_ss = false;
+        static std::string last_ss_target;
+        const bool on = is_enabled("skin_stealer");
+        if (on) {
+            std::string target = setting_text("skin_stealer", "Target Player", "");
+            if (!target.empty() && (!was_ss || target != last_ss_target)) {
+                last_ss_target = target;
+                steal_skin(target);
+            }
+            was_ss = true;
+        } else if (was_ss) {
+            was_ss = false;
+            last_ss_target.clear();
+            if (skin_stolen_ && setting_bool("skin_stealer", "Clear on Disable", true))
+                clear_stolen_skin();
+        }
+    }
     // 3. Hurt Color -> HurtColorOverride (0x10B7, rev13)
     {
         static bool was_hurt = false;
@@ -353,6 +370,12 @@ void PerlexPlugin::apply_render_ops() {
             (void)perlin::api::hurt_color_override(d);
             was_hurt = false;
         }
+    }
+    // 3b. Instant Hurt Animation -> clear temporary actor tint after Flash Duration (ms)
+    if (instant_hurt_ent_ != 0 && (!is_enabled("instant_hurt_animation") || now_ >= instant_hurt_until_)) {
+        (void)perlin::api::actor_tint_set(instant_hurt_ent_, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f);
+        instant_hurt_ent_ = 0;
+        instant_hurt_until_ = 0.0;
     }
     // 4. Item Physics -> ItemPhysicsOverride (rev14+)
     {
@@ -1394,6 +1417,29 @@ void png_chunk(std::vector<uint8_t>& out, const char type[4], const uint8_t* dat
     png_be32(out, png_crc32(out.data() + crc_start, out.size() - crc_start));
 }
 
+std::vector<uint8_t> downsample_rgba_to_64(int& w, int& h, const std::vector<uint8_t>& src) {
+    if (w == 64 && (h == 64 || h == 32))
+        return src;
+    const int dw = 64;
+    const int dh = (w >= h * 2) ? 32 : 64;
+    std::vector<uint8_t> dst(static_cast<size_t>(dw) * dh * 4, 0);
+    for (int y = 0; y < dh; ++y) {
+        const int sy = std::min(h - 1, (y * h) / dh);
+        for (int x = 0; x < dw; ++x) {
+            const int sx = std::min(w - 1, (x * w) / dw);
+            const size_t si = (static_cast<size_t>(sy) * w + sx) * 4;
+            const size_t di = (static_cast<size_t>(y) * dw + x) * 4;
+            dst[di + 0] = src[si + 0];
+            dst[di + 1] = src[si + 1];
+            dst[di + 2] = src[si + 2];
+            dst[di + 3] = src[si + 3];
+        }
+    }
+    w = dw;
+    h = dh;
+    return dst;
+}
+
 std::vector<uint8_t> encode_png_rgba(int w, int h, const std::vector<uint8_t>& rgba) {
     if (w <= 0 || h <= 0 || rgba.size() < static_cast<size_t>(w) * static_cast<size_t>(h) * 4)
         return {};
@@ -1461,77 +1507,157 @@ void PerlexPlugin::clear_stolen_skin() {
     push_toast("Skin restored");
 }
 
-void PerlexPlugin::steal_skin(std::string_view target_name) {
-    std::string needle = std::string(target_name);
-    if (needle.empty())
-        needle = setting_text("skin_stealer", "Target Player", "");
-
-    auto players_res = game::players();
-    if (!players_res) {
-        push_toast("Skin Stealer: could not read player list");
-        return;
-    }
-
-    const abi::PlayerEntry* match = nullptr;
-    auto eq_ci = [](std::string_view a, std::string_view b) {
-        if (a.size() != b.size()) return false;
-        for (size_t i = 0; i < a.size(); ++i)
-            if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
-                return false;
-        return true;
+void PerlexPlugin::steal_skin(std::string_view target_name, uint64_t entity_id_override) {
+    const bool notify = setting_bool("skin_stealer", "Notifications", true);
+    auto ss_toast = [&](std::string msg) {
+        if (notify) push_toast(std::move(msg));
     };
-    if (!needle.empty()) {
-        for (const auto& p : *players_res) {
-            if (eq_ci(p.name, needle)) {
-                match = &p;
+
+    std::string needle = std::string(target_name);
+    std::string direct_uuid;
+    std::string direct_label;
+    if (needle.empty() && entity_id_override != 0) {
+        for (const auto& ent : nearby_ents_) {
+            if (ent.runtimeId == entity_id_override) {
+                direct_uuid = ent.uuid;
+                direct_label = !ent.name.empty() ? ent.name : ent.nameTag;
+                needle = direct_label;
                 break;
             }
         }
-        if (!match) {
+    }
+    if (needle.empty() && direct_uuid.empty())
+        needle = setting_text("skin_stealer", "Target Player", "");
+
+    auto players_res = game::players();
+    if (!players_res && direct_uuid.empty()) {
+        ss_toast("Skin Stealer: could not read player list");
+        return;
+    }
+
+    std::string target_uuid = direct_uuid;
+    std::string display_name = direct_label;
+    if (players_res) {
+        const abi::PlayerEntry* match = nullptr;
+        auto eq_ci = [](std::string_view a, std::string_view b) {
+            if (a.size() != b.size()) return false;
+            for (size_t i = 0; i < a.size(); ++i)
+                if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+                    return false;
+            return true;
+        };
+        if (!direct_uuid.empty()) {
             for (const auto& p : *players_res) {
-                if (p.name.find(needle) != std::string::npos) {
+                if (p.uuid == direct_uuid) {
                     match = &p;
                     break;
                 }
             }
         }
+        if (!match && !needle.empty()) {
+            for (const auto& p : *players_res) {
+                if (eq_ci(p.name, needle)) {
+                    match = &p;
+                    break;
+                }
+            }
+            if (!match) {
+                for (const auto& p : *players_res) {
+                    if (contains_ci(p.name, needle)) {
+                        match = &p;
+                        break;
+                    }
+                }
+            }
+        }
+        if (match) {
+            target_uuid = match->uuid;
+            display_name = match->name;
+        }
     }
-    if (!match) {
-        push_toast(needle.empty() ? "Usage: /skin <player> or set Target Player"
-                                  : ("Skin Stealer: player not found: " + needle));
+    if (target_uuid.empty()) {
+        ss_toast(needle.empty() ? "Look at a player + press Steal Key, or use /skin <player>"
+                                : ("Skin Stealer: player not found: " + needle));
         return;
     }
+    if (display_name.empty())
+        display_name = needle.empty() ? "player" : needle;
 
-    auto img = perlin::api::skin_image_get(match->uuid, "skin");
+    auto img = perlin::api::skin_image_get(target_uuid, "skin");
     if (!img) {
         if (img.error().status == abi::Status::UnknownOp)
-            push_toast("Skin Stealer needs Perlin API rev 26+");
+            ss_toast("Skin Stealer needs Perlin API rev 26+");
         else
-            push_toast("Skin Stealer: failed to fetch skin image");
+            ss_toast(std::format("Skin Stealer: fetch failed (err {})", static_cast<int>(img.error().status)));
         return;
     }
     if (img->width <= 0 || img->height <= 0 || img->rgba.empty()) {
-        push_toast("Skin Stealer: no skin image available");
+        ss_toast("Skin Stealer: no skin image available");
         return;
     }
 
-    auto png = encode_png_rgba(img->width, img->height, img->rgba);
+    int sw = img->width;
+    int sh = img->height;
+    auto rgba64 = downsample_rgba_to_64(sw, sh, img->rgba);
+    auto png = encode_png_rgba(sw, sh, rgba64);
     if (png.empty()) {
-        push_toast("Skin Stealer: PNG encode failed");
+        ss_toast("Skin Stealer: PNG encode failed");
         return;
     }
 
-    abi::SkinOverrideData ov{};
-    ov.player = "";
-    ov.slim = false;
-    ov.png = std::move(png);
-    auto r = perlin::api::skin_override(ov);
-    if (!r) {
-        push_toast("Skin Stealer: failed to apply skin");
-        return;
+    bool slim = false;
+    uint64_t det_actor = entity_id_override;
+    if (det_actor == 0) {
+        for (const auto& ent : nearby_ents_) {
+            if ((!target_uuid.empty() && ent.uuid == target_uuid) ||
+                ent.name == display_name || ent.nameTag == display_name) {
+                det_actor = ent.runtimeId;
+                break;
+            }
+        }
     }
-    skin_stolen_ = true;
-    stolen_skin_name_ = match->name;
-    push_toast("Stole skin from " + match->name);
+    if (det_actor != 0) {
+        if (auto det = perlin::api::skin_details_get(det_actor); det && det->found)
+            slim = det->slim;
+    }
+
+    const bool do_apply = setting_bool("skin_stealer", "Apply to Self", true);
+    const bool do_save = setting_bool("skin_stealer", "Save PNG", true);
+    const bool do_copy = setting_bool("skin_stealer", "Copy Path", false);
+
+    std::string actions;
+    if (do_save) {
+        std::string safe;
+        safe.reserve(display_name.size());
+        for (char c : display_name) {
+            if (std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-')
+                safe.push_back(c);
+        }
+        if (safe.empty()) safe = "player";
+        const std::string rel_path = "skins/" + safe + ".png";
+        (void)perlin::api::storage_write(rel_path, png);
+        if (do_copy)
+            (void)perlin::api::copy_to_clipboard(rel_path);
+        actions += actions.empty() ? "saved" : ", saved";
+    } else if (do_copy) {
+        (void)perlin::api::copy_to_clipboard(display_name);
+    }
+
+    if (do_apply) {
+        abi::SkinOverrideData ov{};
+        ov.player = "";
+        ov.slim = slim;
+        ov.png = std::move(png);
+        auto r = perlin::api::skin_override(ov);
+        if (!r) {
+            ss_toast(std::format("Skin Stealer: apply failed (err {})", static_cast<int>(r.error().status)));
+            return;
+        }
+        skin_stolen_ = true;
+        stolen_skin_name_ = display_name;
+        actions = actions.empty() ? "applied" : ("applied, " + actions);
+    }
+
+    ss_toast("Stole skin from " + display_name + (actions.empty() ? "" : (" (" + actions + ")")));
 }
 } // namespace perlex
