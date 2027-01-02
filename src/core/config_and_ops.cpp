@@ -240,6 +240,7 @@ void PerlexPlugin::apply_render_ops() {
             d.ticks = 0;
             (void)perlin::api::camera_detach(d);
             (void)perlin::api::perspective_set(saved_fl_persp_);
+            current_persp_ = saved_fl_persp_;
             was_freelook = false;
             last_fl_mode = -1;
         }
@@ -261,26 +262,31 @@ void PerlexPlugin::apply_render_ops() {
             was_snap = false;
         }
     }
-    // 2c. Nick -> EntityOverride on self nametag
+    // 2c. Nick -> NameTagSet on local player ONLY (never override all minecraft:player entities)
     {
-        static bool was_nick = false;
+        static uint64_t last_nick_actor = 0;
         const bool on = is_enabled("nick");
+        uint64_t self_rid = 0;
         if (on) {
-            abi::EntityOverride eo{};
-            eo.type = "minecraft:player";
-            eo.nameTag = 2;
+            if (auto p = game::player())
+                self_rid = p->runtimeId;
+        }
+        if (on && self_rid != 0) {
+            abi::NameTagStyle st{};
+            st.actor = self_rid;
+            st.self = true;
             std::string nick = setting_text("nick", "Nickname", "PerlexPlayer");
-            eo.nameText = setting_bool("nick", "Bold", false) ? ("\xC2\xA7l" + nick) : nick;
-            eo.ticks = 4;
-            (void)perlin::api::entity_render_override(eo);
-            was_nick = true;
-        } else if (was_nick) {
-            abi::EntityOverride eo{};
-            eo.type = "minecraft:player";
-            eo.nameTag = 0;
-            eo.ticks = 0;
-            (void)perlin::api::entity_render_override(eo);
-            was_nick = false;
+            if (!nick.empty())
+                st.text = setting_bool("nick", "Bold", false) ? ("\xC2\xA7l" + nick) : nick;
+            st.ticks = 4;
+            (void)perlin::api::name_tag_set(st);
+            last_nick_actor = self_rid;
+        } else if (last_nick_actor != 0) {
+            abi::NameTagStyle st{};
+            st.actor = last_nick_actor;
+            st.ticks = 0;
+            (void)perlin::api::name_tag_set(st);
+            last_nick_actor = 0;
         }
     }
     // 2d. Nametags -> NameTagSet (0x9BC9, rev26) + avoid clashing with Perlin's thirdPersonNametag
@@ -296,11 +302,6 @@ void PerlexPlugin::apply_render_ops() {
             st.customBackground = setting_bool("nametags", "Custom Background", false);
             if (st.customBackground)
                 st.background = pack_argb(setting_color("nametags", "Background Color", Rgba{0, 0, 0, 128}));
-            if (is_enabled("nick")) {
-                std::string nick = setting_text("nick", "Nickname", "PerlexPlayer");
-                if (!nick.empty())
-                    st.text = setting_bool("nick", "Bold", false) ? ("\xC2\xA7l" + nick) : nick;
-            }
             st.ticks = 4;
             (void)perlin::api::name_tag_set(st);
             if (st.self && !nt_third_person_saved_) {
@@ -1186,12 +1187,8 @@ void PerlexPlugin::load_config() {
             }
         }
     }
-    if (cfg_ver < 2) {
-        if (auto* fl = find_module_mut("freelook"); fl && fl->bind_key == "NONE" && !fl->hold_mode) {
-            fl->bind_key = "F";
-            fl->hold_mode = true;
-        }
-    }
+    // Do not auto-assign a default Freelook keybind that hijacks keys while disabled.
+    (void)cfg_ver;
     theme_cfg_.behavior.gui_key = menu_bind_key_;
     theme_cfg_.apply_to_palette();
     for (const auto& fp : pending_fonts)
@@ -1516,13 +1513,51 @@ void PerlexPlugin::steal_skin(std::string_view target_name, uint64_t entity_id_o
     std::string needle = std::string(target_name);
     std::string direct_uuid;
     std::string direct_label;
-    if (needle.empty() && entity_id_override != 0) {
-        for (const auto& ent : nearby_ents_) {
-            if (ent.runtimeId == entity_id_override) {
-                direct_uuid = ent.uuid;
-                direct_label = !ent.name.empty() ? ent.name : ent.nameTag;
-                needle = direct_label;
-                break;
+    if (needle.empty()) {
+        // Always refresh nearby entities on demand so Steal Key never relies on a stale/empty cache.
+        game::EntityQuery eq{};
+        eq.radius = 32.0;
+        if (auto ents = game::entities(eq))
+            nearby_ents_ = std::move(*ents);
+
+        if (entity_id_override != 0) {
+            for (const auto& ent : nearby_ents_) {
+                if (ent.runtimeId == entity_id_override) {
+                    direct_uuid = ent.uuid;
+                    direct_label = !ent.name.empty() ? ent.name : ent.nameTag;
+                    needle = direct_label;
+                    break;
+                }
+            }
+        }
+        // Fallback: if game::aim() missed (e.g. beyond reach), pick closest player in crosshair cone.
+        if (direct_uuid.empty() && needle.empty()) {
+            if (auto lp = game::player()) {
+                const double yaw_r = static_cast<double>(lp->yaw) * 0.017453292519943295;
+                const double pitch_r = static_cast<double>(lp->pitch) * 0.017453292519943295;
+                const double cp = std::cos(pitch_r);
+                const double fx = -std::sin(yaw_r) * cp;
+                const double fy = -std::sin(pitch_r);
+                const double fz = std::cos(yaw_r) * cp;
+                double best_score = 0.94; // ~20 deg cone
+                for (const auto& ent : nearby_ents_) {
+                    if (ent.runtimeId == lp->runtimeId || ent.uuid.empty())
+                        continue;
+                    if (ent.type != "minecraft:player" && ent.type != "player")
+                        continue;
+                    const double dx = ent.x - lp->x;
+                    const double dy = (ent.y + 1.0) - (lp->y + 1.62);
+                    const double dz = ent.z - lp->z;
+                    const double dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+                    if (dist < 0.25 || dist > 20.0) continue;
+                    const double dot = (dx * fx + dy * fy + dz * fz) / dist;
+                    if (dot > best_score) {
+                        best_score = dot;
+                        direct_uuid = ent.uuid;
+                        direct_label = !ent.name.empty() ? ent.name : ent.nameTag;
+                        needle = direct_label;
+                    }
+                }
             }
         }
     }

@@ -1396,7 +1396,7 @@ void PerlexPlugin::draw_pack_display_hud(ui::Canvas& g) {
     int total_shown = 0;
     if (!cached_pack_details_.empty()) {
         for (const auto& p : cached_pack_details_) {
-            if (p.name.empty()) continue;
+            if (p.name.empty() || p.server) continue;
             if (total_shown >= max_packs) break;
             std::string line = strip_mc_codes(p.name);
             if (show_sub && !p.subpack.empty())

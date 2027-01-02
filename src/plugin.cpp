@@ -445,7 +445,7 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
 
     // Poll hitbox every frame (smooth tracking), other entity modules at ~30 Hz
     const bool need_ents_fast = is_enabled("hitbox");
-    const bool need_ents_slow = is_enabled("entity_counter") || is_enabled("tnt_timer") || is_enabled("opponent_reach");
+    const bool need_ents_slow = is_enabled("entity_counter") || is_enabled("tnt_timer") || is_enabled("opponent_reach") || is_enabled("skin_stealer");
     if ((need_ents_fast || need_ents_slow) &&
         (need_ents_fast || now_ - last_ent_poll_ >= 0.033 || now_ < last_ent_poll_)) {
         last_ent_poll_ = now_;
@@ -1180,6 +1180,12 @@ void PerlexPlugin::sync_module_keybind(size_t idx) {
             return;
         auto& mod = modules_[idx];
         if (mod.hold_mode) {
+            if (down && mod.id == "freelook") {
+                if (auto pr = perlin::api::perspective_get())
+                    saved_fl_persp_ = *pr;
+                else
+                    saved_fl_persp_ = current_persp_;
+            }
             mod.enabled = down;
         } else if (down) {
             mod.enabled = !mod.enabled;
