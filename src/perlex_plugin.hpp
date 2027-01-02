@@ -311,6 +311,7 @@ private:
     float session_peak_spd_ = 0.0f;
     double last_pack_check_ = -10.0;
     std::vector<abi::PackEntry> cached_packs_;
+    std::vector<abi::PackDetails> cached_pack_details_;
     double last_pn_check_ = -10.0;
     std::vector<std::string> notified_players_;
     std::string chat_log_buf_;

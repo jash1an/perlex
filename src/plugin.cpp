@@ -681,8 +681,12 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         }
         if (is_enabled("pack_display") && (last_pack_check_ < 0.0 || now_ - last_pack_check_ >= 3.0)) {
             last_pack_check_ = now_;
-            if (auto rp = perlin::api::resource_packs())
+            if (auto pd = perlin::api::pack_details_get(false)) {
+                cached_pack_details_ = std::move(pd->packs);
+            } else if (auto rp = perlin::api::resource_packs()) {
                 cached_packs_ = std::move(rp->packs);
+                cached_pack_details_.clear();
+            }
         }
         if (is_enabled("player_notifier")) {
             float iv = setting_float("player_notifier", "Re-check (Seconds)", 5.0f);
