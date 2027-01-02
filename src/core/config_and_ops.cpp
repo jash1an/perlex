@@ -371,6 +371,12 @@ void PerlexPlugin::apply_render_ops() {
             was_hurt = false;
         }
     }
+    // 3b. Instant Hurt Animation -> clear temporary actor tint after Flash Duration (ms)
+    if (instant_hurt_ent_ != 0 && (!is_enabled("instant_hurt_animation") || now_ >= instant_hurt_until_)) {
+        (void)perlin::api::actor_tint_set(instant_hurt_ent_, 1.0f, 1.0f, 1.0f, 1.0f, 0.0f);
+        instant_hurt_ent_ = 0;
+        instant_hurt_until_ = 0.0;
+    }
     // 4. Item Physics -> ItemPhysicsOverride (rev14+)
     {
         static bool was_ip = false;

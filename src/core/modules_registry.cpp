@@ -115,7 +115,6 @@ std::vector<ModuleDef> build_modules() {
 
     // Utility
     add(v, "auto_perspective", "Auto Perspective", "Switch perspective automatically on actions", "camera.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "chat_enter_behavior", "Chat Enter Behavior", "Controls whether chat stays open after sending", "chat.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "clear_chat", "Clear Chat History", "Clears local chat lines with a hotkey or /clearchat", "chat.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "chat_compact", "Compact Chat", "Deduplicate repeated messages", "chat.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "discord_rpc", "Discord RPC", "Displays Perlex Rich Presence status on Discord", "info.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -291,7 +290,6 @@ std::vector<ModuleDef> build_modules() {
         {"message_logger", "Appends incoming chat messages to perlex_chat_log.txt in storage.", {bool_s("Prepend Timestamp", true)}},
         {"clear_chat", "Clears local chat messages via /clearchat.", {}},
         {"flow", "Applies smooth easing and subtle hand motion curves to swings.", {float_s("Curve Strength", 0.7f, 0.0f, 1.5f), float_s("Swing Speed", 1.1f, 0.3f, 2.5f)}},
-        {"chat_enter_behavior", "Controls whether chat stays open or closes after sending.", {choice_s("On Send", {"Close Chat", "Keep Open"}, 0)}},
         {"item_restock_alert", "Shows an alert when a watched item drops below threshold.", {text_s("Item", "arrow"), float_s("Threshold", 16.0f, 1.0f, 64.0f)}},
         {"item_tracker", "Displays recent item pickups and drops on your HUD.", {float_s("Hold (s)", 4.0f, 1.0f, 10.0f), float_s("Max Lines", 4.0f, 1.0f, 8.0f)}},
         {"crystal_optimizer", "Removes attacked end crystals locally for faster crystal PvP.", {bool_s("Instant Despawn", true)}},

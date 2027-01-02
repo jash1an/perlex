@@ -230,6 +230,8 @@ private:
     double now_ = 0.0;
     double last_poll_time_ = -1.0;
     double last_attack_time_ = 0.0;
+    uint64_t instant_hurt_ent_ = 0;
+    double instant_hurt_until_ = 0.0;
     double last_reach_time_ = 0.0;
     double sw_elapsed_ = 0.0;
     bool sw_running_ = false;

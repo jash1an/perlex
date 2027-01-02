@@ -816,6 +816,15 @@ void PerlexPlugin::onInteract(const abi::EventInteract& e) {
         return;
     last_attack_time_ = now_;
     ++combo_count_;
+    if (is_enabled("instant_hurt_animation")) {
+        const float dur_s = std::clamp(setting_float("instant_hurt_animation", "Flash Duration (ms)", 180.0f), 50.0f, 500.0f) * 0.001f;
+        Rgba hc{255, 70, 70, 255};
+        if (is_enabled("hurt_color"))
+            hc = setting_color("hurt_color", "Color", hc);
+        (void)perlin::api::actor_tint_set(e.entity, hc.r / 255.0f, hc.g / 255.0f, hc.b / 255.0f, 1.0f, 0.35f);
+        instant_hurt_ent_ = e.entity;
+        instant_hurt_until_ = now_ + dur_s;
+    }
     {
         auto p = game::player();
         auto ent = game::entity(e.entity);
