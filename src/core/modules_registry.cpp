@@ -176,7 +176,7 @@ std::vector<ModuleDef> build_modules() {
     for (auto& m : v) {
         m.enabled = false;
         if (m.id == "freelook") {
-            m.bind_key = "F";
+            m.bind_key = "NONE";
             m.hold_mode = true;
         } else if (m.id == "snaplook") {
             m.bind_key = "V";

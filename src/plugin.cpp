@@ -875,10 +875,10 @@ void PerlexPlugin::onInteract(const abi::EventInteract& e) {
             };
             const char* primary = (kind == 0) ? "minecraft:critical_hit_emitter"
                                 : (kind == 2) ? "minecraft:heart_particle"
-                                              : "minecraft:enchanting_table_particle";
+                                              : "minecraft:magic_critical_hit_emitter";
             spawn_one(primary);
             if (always_sharp && kind != 1)
-                spawn_one("minecraft:enchanting_table_particle");
+                spawn_one("minecraft:magic_critical_hit_emitter");
         }
     }
     {
@@ -1179,13 +1179,29 @@ void PerlexPlugin::sync_module_keybind(size_t idx) {
         if (menu_open_ || current_screen_ != abi::Screen::None || idx >= modules_.size())
             return;
         auto& mod = modules_[idx];
-        if (mod.hold_mode) {
-            if (down && mod.id == "freelook") {
-                if (auto pr = perlin::api::perspective_get())
-                    saved_fl_persp_ = *pr;
-                else
-                    saved_fl_persp_ = current_persp_;
+        if (mod.id == "freelook") {
+            if (!mod.enabled)
+                return;
+            if (mod.hold_mode) {
+                if (down && !freelook_active_) {
+                    if (auto pr = perlin::api::perspective_get())
+                        saved_fl_persp_ = *pr;
+                    else
+                        saved_fl_persp_ = current_persp_;
+                }
+                freelook_active_ = down;
+            } else if (down) {
+                if (!freelook_active_) {
+                    if (auto pr = perlin::api::perspective_get())
+                        saved_fl_persp_ = *pr;
+                    else
+                        saved_fl_persp_ = current_persp_;
+                }
+                freelook_active_ = !freelook_active_;
             }
+            return;
+        }
+        if (mod.hold_mode) {
             mod.enabled = down;
         } else if (down) {
             mod.enabled = !mod.enabled;

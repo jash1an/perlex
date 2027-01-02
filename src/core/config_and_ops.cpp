@@ -210,7 +210,10 @@ void PerlexPlugin::apply_render_ops() {
     {
         static bool was_freelook = false;
         static int last_fl_mode = -1;
-        const bool on = is_enabled("freelook");
+        const bool mod_on = is_enabled("freelook");
+        if (!mod_on)
+            freelook_active_ = false;
+        const bool on = mod_on && freelook_active_;
         const int vmode = setting_choice("freelook", "Freelook View Mode", 1);
         if (on) {
             if (!was_freelook) {

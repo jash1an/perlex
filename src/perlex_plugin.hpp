@@ -283,6 +283,7 @@ private:
     bool was_cam_ctl_ = false;
     bool was_input_override_ = false;
     bool was_move_override_ = false;
+    bool freelook_active_ = false;
     bool phys_w_ = false, phys_a_ = false, phys_s_ = false, phys_d_ = false;
     bool sens_override_applied_ = false;
     std::string saved_mouse_sens_;
