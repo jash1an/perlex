@@ -112,8 +112,6 @@ std::vector<ModuleDef> build_modules() {
     add(v, "auto_gg", "Auto GG", "Send GG on match end", "chat.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "death_logger", "Death Logger", "Logs death coordinates to chat and optional death waypoint", "skull.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
     add(v, "player_notifier", "Player Notifier", "Alerts you when watched players join the server", "bell.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "hive_connection", "Hive Connection", "Queries Hive /connection and shows server region", "info.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
-    add(v, "hive_statistics", "Hive Statistics", "Tracks and displays Hive mini-game stats", "list.png", Category::Server, Compat::Yes, false, false, false, 0, 0, 0, 0);
 
     // Utility
     add(v, "auto_perspective", "Auto Perspective", "Switch perspective automatically on actions", "camera.png", Category::Utility, Compat::Yes, false, false, false, 0, 0, 0, 0);
@@ -298,8 +296,6 @@ std::vector<ModuleDef> build_modules() {
         {"item_tracker", "Displays recent item pickups and drops on your HUD.", {float_s("Hold (s)", 4.0f, 1.0f, 10.0f), float_s("Max Lines", 4.0f, 1.0f, 8.0f)}},
         {"crystal_optimizer", "Removes attacked end crystals locally for faster crystal PvP.", {bool_s("Instant Despawn", true)}},
         {"instant_hurt_animation", "Starts hurt flash tint immediately on melee hit.", {float_s("Flash Duration (ms)", 180.0f, 50.0f, 500.0f)}},
-        {"hive_connection", "Sends /connection on Hive and displays server region.", {bool_s("Auto Query On Join", true)}},
-        {"hive_statistics", "Tracks Hive mini-game kills, wins, and streaks.", {bool_s("Show HUD Summary", false)}},
     });
 
     return v;
