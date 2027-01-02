@@ -441,6 +441,13 @@ private:
         std::string text;
     };
     std::vector<HudTextRun> hud_text_queue_;
+    struct PackIconDraw {
+        uint32_t tex_id = 0;
+        float x = 0, y = 0, size = 0;
+    };
+    std::vector<PackIconDraw> pack_icon_queue_;
+    std::unordered_map<std::string, gfx::Texture> pack_icon_tex_;
+    std::vector<std::string> pack_icon_tried_;
     uint64_t last_hud_hash_ = 0;
     bool hud_text_submitted_ = false;
     std::optional<gfx::Texture> custom_bg_tex_;

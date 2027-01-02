@@ -636,6 +636,7 @@ void PerlexPlugin::hud_draw_text(ui::Canvas& g, std::string_view id, float x, fl
 void PerlexPlugin::render_hud_gfx_text_layer() {
     if (!in_game_hud_allowed() || !atlas_) {
         hud_text_queue_.clear();
+        pack_icon_queue_.clear();
         if (hud_text_submitted_) {
             (void)gfx::clear("hud:perlex_text");
             hud_text_submitted_ = false;
@@ -646,6 +647,7 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
     auto disp = gfx::display();
     if (!disp || !disp->inGame) {
         hud_text_queue_.clear();
+        pack_icon_queue_.clear();
         if (hud_text_submitted_) {
             (void)gfx::clear("hud:perlex_text");
             hud_text_submitted_ = false;
@@ -653,7 +655,7 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
         }
         return;
     }
-    if (hud_text_queue_.empty()) {
+    if (hud_text_queue_.empty() && pack_icon_queue_.empty()) {
         bool any_non_mc = false;
         for (const auto& m : modules_) {
             if (m.enabled && m.hud.is_hud && module_font_id(m.id) != 3) {
@@ -680,6 +682,13 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
     mix(static_cast<uint64_t>(disp->width));
     mix(static_cast<uint64_t>(disp->height));
     mix(hud_text_queue_.size());
+    mix(pack_icon_queue_.size());
+    for (const auto& pi : pack_icon_queue_) {
+        mix(pi.tex_id);
+        mix(static_cast<uint64_t>(std::lround(pi.x * 10.0f)));
+        mix(static_cast<uint64_t>(std::lround(pi.y * 10.0f)));
+        mix(static_cast<uint64_t>(std::lround(pi.size * 10.0f)));
+    }
     for (const auto& run : hud_text_queue_) {
         mix(static_cast<uint64_t>(std::lround(run.x * 10.0f)));
         mix(static_cast<uint64_t>(std::lround(run.y * 10.0f)));
@@ -693,6 +702,7 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
     }
     if (hud_text_submitted_ && h == last_hud_hash_) {
         hud_text_queue_.clear();
+        pack_icon_queue_.clear();
         return;
     }
     last_hud_hash_ = h;
@@ -782,7 +792,14 @@ void PerlexPlugin::render_hud_gfx_text_layer() {
     for (const auto& run : hud_text_queue_)
         draw_hud_run(run);
     hud_text_queue_.clear();
-    (void)gfx::submit("hud:perlex_text", 10, hud_dl_);
+    for (const auto& pi : pack_icon_queue_) {
+        if (pi.tex_id == 0) continue;
+        hud_dl_.batch(pi.tex_id, 0.0f, 0.0f, sw, sh);
+        hud_dl_.rect(pi.x * s, pi.y * s, (pi.x + pi.size) * s, (pi.y + pi.size) * s,
+                     0xFFFFFFFFu, 0.0f, 0.0f, 1.0f, 1.0f);
+    }
+    pack_icon_queue_.clear();
+    (void)gfx::submit("hud:perlex_text", 90, hud_dl_);
 }
 
 void PerlexPlugin::draw_keystrokes(ui::Canvas& g) {
@@ -1327,6 +1344,7 @@ void PerlexPlugin::draw_pack_display_hud(ui::Canvas& g) {
     if (!m || !m->enabled) return;
     const float sc = m->hud.scale;
     const float pad = setting_float("pack_display", "Padding", 6.0f) * sc;
+    const bool show_icons = setting_bool("pack_display", "Show Icons", true);
     const bool show_desc = setting_bool("pack_display", "Show Descriptions", false);
     const bool show_sub = setting_bool("pack_display", "Show Subpack", true);
     const int max_packs = std::clamp(static_cast<int>(std::lround(setting_float("pack_display", "Max Packs", 6.0f))), 1, 12);
@@ -1350,7 +1368,31 @@ void PerlexPlugin::draw_pack_display_hud(ui::Canvas& g) {
         return out;
     };
 
-    std::vector<std::string> rows;
+    auto get_pack_icon_tex = [&](const std::string& pid) -> uint32_t {
+        if (!show_icons || pid.empty()) return 0;
+        if (auto it = pack_icon_tex_.find(pid); it != pack_icon_tex_.end())
+            return it->second.id();
+        for (const auto& tried : pack_icon_tried_)
+            if (tried == pid) return 0;
+        pack_icon_tried_.push_back(pid);
+        auto res = perlin::api::pack_icon_get(pid);
+        if (res && res->width > 0 && res->height > 0 &&
+            res->rgba.size() == static_cast<size_t>(res->width) * res->height * 4) {
+            if (auto tex = gfx::Texture::create(res->width, res->height, res->rgba, gfx::Filter::Linear)) {
+                uint32_t tid = tex->id();
+                pack_icon_tex_.emplace(pid, std::move(*tex));
+                return tid;
+            }
+        }
+        return 0;
+    };
+
+    struct PackRow {
+        std::string line;
+        std::string desc;
+        uint32_t icon_tid = 0;
+    };
+    std::vector<PackRow> items;
     int total_shown = 0;
     if (!cached_pack_details_.empty()) {
         for (const auto& p : cached_pack_details_) {
@@ -1359,36 +1401,60 @@ void PerlexPlugin::draw_pack_display_hud(ui::Canvas& g) {
             std::string line = strip_mc_codes(p.name);
             if (show_sub && !p.subpack.empty())
                 line += " [" + strip_mc_codes(p.subpack) + "]";
-            rows.push_back(std::move(line));
-            if (show_desc && !p.description.empty())
-                rows.push_back("  " + strip_mc_codes(p.description));
+            uint32_t tid = p.icon ? get_pack_icon_tex(p.id) : 0;
+            std::string desc = (show_desc && !p.description.empty()) ? strip_mc_codes(p.description) : "";
+            items.push_back({std::move(line), std::move(desc), tid});
             ++total_shown;
         }
     } else {
         for (const auto& p : cached_packs_) {
             if (p.name.empty()) continue;
             if (total_shown >= max_packs) break;
-            rows.push_back(strip_mc_codes(p.name));
+            items.push_back({strip_mc_codes(p.name), "", 0});
             ++total_shown;
         }
     }
-    if (rows.empty())
+    if (items.empty())
         return;
 
+    bool any_icon = false;
+    for (const auto& it : items)
+        if (it.icon_tid != 0) { any_icon = true; break; }
+
+    const float row_h = 11.0f * sc;
+    const float icon_sz = any_icon ? (show_desc ? 18.0f * sc : 11.0f * sc) : 0.0f;
+    const float icon_gap = any_icon ? 4.0f * sc : 0.0f;
     const int fid = module_font_id("pack_display");
     float max_w = m->hud.w * sc;
-    for (const auto& r : rows) {
-        float rw = (fid == 3 ? ui::text_width(r, 0.76f * sc) : gfx_text_width(r, 7.6f * sc, fid));
-        max_w = std::max(max_w, rw + pad * 2.0f + 4.0f * sc);
+    float total_h = pad;
+    for (const auto& it : items) {
+        float rw = (fid == 3 ? ui::text_width(it.line, 0.76f * sc) : gfx_text_width(it.line, 7.6f * sc, fid));
+        if (!it.desc.empty()) {
+            float dw = (fid == 3 ? ui::text_width(it.desc, 0.70f * sc) : gfx_text_width(it.desc, 7.0f * sc, fid));
+            rw = std::max(rw, dw);
+        }
+        max_w = std::max(max_w, rw + pad * 2.0f + icon_sz + icon_gap + 4.0f * sc);
+        total_h += (!it.desc.empty()) ? std::max(row_h * 2.0f, icon_sz + 2.0f * sc) : std::max(row_h, icon_sz + 2.0f * sc);
     }
-    float h = static_cast<float>(rows.size()) * 11.0f * sc + pad;
-    draw_hud_box(g, "pack_display", m->hud.x, m->hud.y, max_w, h,
+
+    draw_hud_box(g, "pack_display", m->hud.x, m->hud.y, max_w, total_h,
                  setting_bool("pack_display", "Accent Line", true));
     Rgba tc = resolve_hud_color("pack_display", "Text Color", "Text Chroma", pal::text_primary);
     bool sh = setting_bool("pack_display", "Shadow", true);
-    for (size_t i = 0; i < rows.size(); ++i)
-        hud_draw_text(g, "pack_display", m->hud.x + pad + 2.0f * sc, m->hud.y + pad * 0.5f + static_cast<float>(i) * 11.0f * sc,
-                      rows[i], 8.0f * sc, tc, sh);
+    float ry = m->hud.y + pad * 0.5f;
+    for (const auto& it : items) {
+        float block_h = (!it.desc.empty()) ? std::max(row_h * 2.0f, icon_sz + 2.0f * sc) : std::max(row_h, icon_sz + 2.0f * sc);
+        float tx = m->hud.x + pad + 2.0f * sc + icon_sz + icon_gap;
+        if (it.icon_tid != 0) {
+            float iy = ry + (block_h - icon_sz) * 0.5f;
+            pack_icon_queue_.push_back({it.icon_tid, m->hud.x + pad + 2.0f * sc, iy, icon_sz});
+        }
+        float ty = (!it.desc.empty()) ? (ry + 1.0f * sc) : (ry + (block_h - 8.0f * sc) * 0.5f);
+        hud_draw_text(g, "pack_display", tx, ty, it.line, 8.0f * sc, tc, sh);
+        if (!it.desc.empty())
+            hud_draw_text(g, "pack_display", tx, ty + row_h, it.desc, 7.0f * sc, pal::text_muted, sh);
+        ry += block_h;
+    }
 }
 
 void PerlexPlugin::draw_subtitles_hud(ui::Canvas& g) {
