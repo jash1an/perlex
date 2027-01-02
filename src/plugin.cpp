@@ -967,9 +967,11 @@ perlin::Flow PerlexPlugin::onChatReceived(const abi::EventChat& e) {
             push_toast("Accepted Zeqa duel");
         }
     }
-    if (is_enabled("nametags") && setting_bool("nametags", "Custom Nametag", false)) {
-        std::string custom = setting_text("nametags", "Nametag Text", "");
+    if (is_enabled("nick")) {
+        std::string custom = setting_text("nick", "Nickname", "PerlexPlayer");
         if (!custom.empty()) {
+            if (setting_bool("nick", "Bold", false))
+                custom = "\xC2\xA7l" + custom;
             if (auto p = game::player(); p && !p->name.empty() && e.message.find(p->name) != std::string::npos) {
                 std::string replaced = replace_tok(e.message, p->name, custom);
                 (void)perlin::api::local_message(std::move(replaced));

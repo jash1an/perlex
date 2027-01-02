@@ -296,10 +296,10 @@ void PerlexPlugin::apply_render_ops() {
             st.customBackground = setting_bool("nametags", "Custom Background", false);
             if (st.customBackground)
                 st.background = pack_argb(setting_color("nametags", "Background Color", Rgba{0, 0, 0, 128}));
-            if (setting_bool("nametags", "Custom Nametag", false)) {
-                std::string custom = setting_text("nametags", "Nametag Text", "");
-                if (!custom.empty())
-                    st.text = custom;
+            if (is_enabled("nick")) {
+                std::string nick = setting_text("nick", "Nickname", "PerlexPlayer");
+                if (!nick.empty())
+                    st.text = setting_bool("nick", "Bold", false) ? ("\xC2\xA7l" + nick) : nick;
             }
             st.ticks = 4;
             (void)perlin::api::name_tag_set(st);
