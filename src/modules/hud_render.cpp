@@ -1328,46 +1328,52 @@ void PerlexPlugin::draw_pack_display_hud(ui::Canvas& g) {
     const float sc = m->hud.scale;
     const float pad = setting_float("pack_display", "Padding", 6.0f) * sc;
     const bool show_desc = setting_bool("pack_display", "Show Descriptions", false);
-    const bool show_ver = setting_bool("pack_display", "Show Version", false);
     const bool show_sub = setting_bool("pack_display", "Show Subpack", true);
-    const bool show_srv = setting_bool("pack_display", "Show Server Badge", true);
-    const bool show_hdr = setting_bool("pack_display", "Show Count Header", false);
-    const bool hide_def = setting_bool("pack_display", "Hide Default Pack", false);
-    const bool hide_srv = setting_bool("pack_display", "Hide Server Packs", false);
     const int max_packs = std::clamp(static_cast<int>(std::lround(setting_float("pack_display", "Max Packs", 6.0f))), 1, 12);
+
+    // Strip Minecraft formatting codes (§l, §b, etc.) so bitmap fonts don't render "??"
+    auto strip_mc_codes = [](std::string_view in) {
+        std::string out;
+        out.reserve(in.size());
+        for (size_t i = 0; i < in.size(); ++i) {
+            if (static_cast<unsigned char>(in[i]) == 0xC2 && i + 2 < in.size() &&
+                static_cast<unsigned char>(in[i + 1]) == 0xA7) {
+                i += 2; // skip UTF-8 '§' + code char
+                continue;
+            }
+            if (in[i] == '\xA7' && i + 1 < in.size()) {
+                ++i;
+                continue;
+            }
+            out.push_back(in[i]);
+        }
+        return out;
+    };
 
     std::vector<std::string> rows;
     int total_shown = 0;
     if (!cached_pack_details_.empty()) {
         for (const auto& p : cached_pack_details_) {
-            if (p.name.empty() || (hide_srv && p.server)) continue;
+            if (p.name.empty()) continue;
             if (total_shown >= max_packs) break;
-            std::string line = p.name;
-            if (show_ver && !p.version.empty())
-                line += " v" + p.version;
+            std::string line = strip_mc_codes(p.name);
             if (show_sub && !p.subpack.empty())
-                line += " [" + p.subpack + "]";
-            if (show_srv && p.server)
-                line += " [Server]";
+                line += " [" + strip_mc_codes(p.subpack) + "]";
             rows.push_back(std::move(line));
             if (show_desc && !p.description.empty())
-                rows.push_back("  " + p.description);
+                rows.push_back("  " + strip_mc_codes(p.description));
             ++total_shown;
         }
     } else {
         for (const auto& p : cached_packs_) {
-            if (p.name.empty() || (hide_srv && p.server)) continue;
+            if (p.name.empty()) continue;
             if (total_shown >= max_packs) break;
-            rows.push_back((show_srv && p.server) ? (p.name + " [Server]") : p.name);
+            rows.push_back(strip_mc_codes(p.name));
             ++total_shown;
         }
     }
-    if (rows.empty()) {
-        if (hide_def) return;
-        rows.push_back("Default Resource Pack");
-    } else if (show_hdr) {
-        rows.insert(rows.begin(), std::format("Packs ({})", total_shown));
-    }
+    if (rows.empty())
+        return;
 
     const int fid = module_font_id("pack_display");
     float max_w = m->hud.w * sc;

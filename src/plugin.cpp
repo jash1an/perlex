@@ -159,6 +159,17 @@ void PerlexPlugin::onEnable(Context& ctx) {
     load_config();
     for (size_t i = 0; i < modules_.size(); ++i)
         sync_module_keybind(i);
+    if (ctx_) {
+        const perlin::Key sk = key_from_name(setting_text("skin_stealer", "Steal Key", "M"));
+        if (sk != perlin::Key::None) {
+            ctx_->bind("perlex.steal_skin", "Skin Stealer: Steal", sk, [this](bool down) {
+                if (!down || menu_open_ || current_screen_ != abi::Screen::None)
+                    return;
+                if (is_enabled("skin_stealer"))
+                    steal_skin("", aim_entity_id_);
+            });
+        }
+    }
     scan_custom_assets();
     theme_cfg_.apply_to_palette();
     check_for_updates();
@@ -1277,12 +1288,24 @@ perlin::Flow PerlexPlugin::onKeyRaw(const abi::EventKeyRaw& e) {
         return perlin::Flow::cancel;
     }
     if (capturing_steal_key_) {
+        const std::string chosen = is_esc ? "NONE" : key_name_from_raw(e.key);
         if (auto* ss = find_module_mut("skin_stealer")) {
             for (auto& s : ss->settings) {
                 if (s.name == "Steal Key") {
-                    s.sval = is_esc ? "NONE" : key_name_from_raw(e.key);
+                    s.sval = chosen;
                     break;
                 }
+            }
+        }
+        if (ctx_ && !is_esc) {
+            const perlin::Key sk = key_from_name(chosen);
+            if (sk != perlin::Key::None) {
+                ctx_->bind("perlex.steal_skin", "Skin Stealer: Steal", sk, [this](bool down) {
+                    if (!down || menu_open_ || current_screen_ != abi::Screen::None)
+                        return;
+                    if (is_enabled("skin_stealer"))
+                        steal_skin("", aim_entity_id_);
+                });
             }
         }
         capturing_steal_key_ = false;
