@@ -703,6 +703,14 @@ void PerlexPlugin::render_sculpt_gfx(float gw, float gh) {
                     Rect cr{sx_p + sw - 28.0f, cy + 1.0f, 20.0f, 12.0f};
                     hit_regions_.push_back({HitKind::SettingColor, selected_module_, si, cr});
                     gfx_rounded_box(cr.x, cr.y, cr.w, cr.h, 3.0f, 1.0f, pal::border_subtle, s.color_val);
+                } else if (s.kind == SettingKind::Text && modules_[selected_module_].id == "skin_stealer" && s.name == "Steal Key") {
+                    Rect kb_r{sx_p + sw - 64.0f, cy, 56.0f, 14.0f};
+                    hit_regions_.push_back({HitKind::SkinStealKeyCapture, selected_module_, si, kb_r});
+                    gfx_rounded_box(kb_r.x, kb_r.y, kb_r.w, kb_r.h, 3.0f, 1.0f,
+                                    capturing_steal_key_ ? pal::accent : pal::border_subtle, pal::bg_input);
+                    std::string kdisp = capturing_steal_key_ ? "Press..." : (s.sval.empty() ? "NONE" : s.sval);
+                    gfx_text(kb_r.x + kb_r.w * 0.5f, kb_r.y + 3.0f, kdisp, 7.0f,
+                             capturing_steal_key_ ? pal::accent : pal::text_primary, ui::Align::Center, mf);
                 } else if (s.kind == SettingKind::Text) {
                     Rect tx_r{sx_p + sw - 118.0f, cy, 110.0f, 14.0f};
                     bool active_tx = (editing_setting_mod_ == selected_module_ && editing_setting_idx_ == si);
@@ -1223,6 +1231,17 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
                     hit_regions_.push_back({HitKind::SettingChoice, insp_idx, static_cast<int>(i), cr_pill});
                 gfx_rounded_box(cr_pill.x, cr_pill.y, cr_pill.w, cr_pill.h, 4.0f, 1.0f, pal::border_subtle, pal::bg_lift);
                 gfx_text(cr_pill.x + cr_pill.w * 0.5f, cr_pill.y + 2.0f, cval, 8.5f, pal::text_primary, ui::Align::Center);
+                sy += 20.0f;
+            } else if (s.kind == SettingKind::Text && m.id == "skin_stealer" && s.name == "Steal Key") {
+                gfx_text(dx + 10.0f, sy + 2.5f, s.name, 9.5f, pal::text_primary);
+                Rect kb_r{dx + insp_w - 64.0f, sy, 54.0f, 15.0f};
+                if (insp_open_ && sy >= sy_top - 10.0f && sy <= sy_bot)
+                    hit_regions_.push_back({HitKind::SkinStealKeyCapture, insp_idx, static_cast<int>(i), kb_r});
+                gfx_rounded_box(kb_r.x, kb_r.y, kb_r.w, kb_r.h, 4.0f, 1.0f,
+                                capturing_steal_key_ ? pal::accent : pal::border_subtle, pal::bg_input);
+                std::string kdisp = capturing_steal_key_ ? "Press..." : (s.sval.empty() ? "NONE" : s.sval);
+                gfx_text(kb_r.x + kb_r.w * 0.5f, kb_r.y + 2.5f, kdisp, 8.5f,
+                         capturing_steal_key_ ? pal::accent : pal::text_primary, ui::Align::Center);
                 sy += 20.0f;
             } else if (s.kind == SettingKind::Text) {
                 gfx_text(dx + 10.0f, sy, s.name, 9.5f, pal::text_primary);
@@ -2356,7 +2375,12 @@ void PerlexPlugin::handle_click(float mx, float my) {
                 save_config();
                 return;
             case HitKind::BindCapture:
+                capturing_steal_key_ = false;
                 capturing_module_ = hr.index;
+                return;
+            case HitKind::SkinStealKeyCapture:
+                capturing_module_ = -1;
+                capturing_steal_key_ = true;
                 return;
             case HitKind::BindModeToggle:
                 modules_[hr.index].hold_mode = !modules_[hr.index].hold_mode;

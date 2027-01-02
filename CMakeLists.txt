@@ -31,7 +31,8 @@ perlin_api_add_plugin(perlex
     OUTPUT_NAME ${PERLEX_MOD_NAME}
 )
 target_include_directories(perlex PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src" "${CMAKE_CURRENT_SOURCE_DIR}/third_party")
-target_compile_options(perlex PRIVATE -O3 -fno-exceptions -fno-rtti -Qunused-arguments)
+target_compile_options(perlex PRIVATE -O3 -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections -Qunused-arguments)
+target_link_options(perlex PRIVATE -Wl,--gc-sections)
 if(PERLEX_TOUCH)
     target_compile_definitions(perlex PRIVATE PERLEX_TOUCH=1)
 endif()

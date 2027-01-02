@@ -59,6 +59,7 @@ void PerlexPlugin::registerCommands(Context& ctx) {
 }
 
 void PerlexPlugin::onEnable(Context& ctx) {
+    ctx_ = &ctx;
     auto rgba = perlex_atlas::decode_rgba();
     if (auto tex = gfx::Texture::create(perlex_atlas::kWidth, perlex_atlas::kHeight, rgba, gfx::Filter::Linear)) {
         atlas_ = std::move(*tex);
@@ -73,6 +74,12 @@ void PerlexPlugin::onEnable(Context& ctx) {
             close_menu();
         else
             open_menu();
+    });
+    ctx.bind<"perlex.steal_skin">("Skin Stealer: Steal", Key::M, [this](bool down) {
+        if (!down || menu_open_ || current_screen_ != abi::Screen::None)
+            return;
+        if (is_enabled("skin_stealer"))
+            steal_skin("", aim_entity_id_);
     });
 
     ctx.hud<"fps">([this](ui::Canvas& g) { draw_batch1_text(g, "fps"); });
@@ -150,6 +157,8 @@ void PerlexPlugin::onEnable(Context& ctx) {
         .height = 20,
     });
     load_config();
+    for (size_t i = 0; i < modules_.size(); ++i)
+        sync_module_keybind(i);
     scan_custom_assets();
     theme_cfg_.apply_to_palette();
     check_for_updates();
@@ -258,35 +267,46 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         rmb_clicks_.pop_front();
 
     // Poll real action inputs every frame for AutoSprint, Toggle Sprint/Sneak, Null Movement, Keystrokes, Jump Reset
+    const bool en_autosprint = is_enabled("autosprint");
+    const bool en_toggle_sprint = is_enabled("toggle_sprint");
+    const bool en_toggle_sneak = is_enabled("toggle_sneak");
+    const bool en_null_move = is_enabled("null_movement");
+    const bool en_keystrokes = is_enabled("keystrokes");
+    const bool en_jump_reset = is_enabled("jump_reset");
+    const bool en_session_stats = is_enabled("session_stats");
     if (!menu_open_ && current_screen_ == abi::Screen::None &&
-        (is_enabled("autosprint") || is_enabled("toggle_sprint") || is_enabled("toggle_sneak") ||
-         is_enabled("null_movement") || is_enabled("keystrokes") ||
-         is_enabled("jump_reset") || is_enabled("session_stats"))) {
-        auto poll_down = [](std::string_view act, bool fallback) {
-            auto r = perlin::api::input_down(std::string(act));
+        (en_autosprint || en_toggle_sprint || en_toggle_sneak ||
+         en_null_move || en_keystrokes || en_jump_reset || en_session_stats)) {
+        static const std::string kKeyFwd = "key.forward";
+        static const std::string kKeyBack = "key.back";
+        static const std::string kKeyLeft = "key.left";
+        static const std::string kKeyRight = "key.right";
+        static const std::string kKeyJump = "key.jump";
+        auto poll_down = [](const std::string& act, bool fallback) {
+            auto r = perlin::api::input_down(act);
             return r ? *r : fallback;
         };
-        const bool null_vert = is_enabled("null_movement") && setting_bool("null_movement", "Vertical Nulling", false) && key_w_ && key_s_;
-        const bool null_horiz = is_enabled("null_movement") && setting_bool("null_movement", "Horizontal Nulling", true) && key_a_ && key_d_;
+        const bool null_vert = en_null_move && setting_bool("null_movement", "Vertical Nulling", false) && key_w_ && key_s_;
+        const bool null_horiz = en_null_move && setting_bool("null_movement", "Horizontal Nulling", true) && key_a_ && key_d_;
         if (!null_vert) {
-            bool nw = poll_down("key.forward", key_w_);
-            bool ns = poll_down("key.back", key_s_);
+            bool nw = poll_down(kKeyFwd, key_w_);
+            bool ns = poll_down(kKeyBack, key_s_);
             if (nw && !key_w_) last_vert_fwd_ = true;
             if (ns && !key_s_) last_vert_fwd_ = false;
             key_w_ = nw;
             key_s_ = ns;
         }
         if (!null_horiz) {
-            bool na = poll_down("key.left", key_a_);
-            bool nd = poll_down("key.right", key_d_);
+            bool na = poll_down(kKeyLeft, key_a_);
+            bool nd = poll_down(kKeyRight, key_d_);
             if (na && !key_a_) last_horiz_right_ = false;
             if (nd && !key_d_) last_horiz_right_ = true;
             key_a_ = na;
             key_d_ = nd;
         }
-        bool nj = poll_down("key.jump", key_space_);
+        bool nj = poll_down(kKeyJump, key_space_);
         if (nj && !key_space_) {
-            if (is_enabled("session_stats"))
+            if (en_session_stats)
                 ++session_jumps_;
             if (is_enabled("jump_reset") && (now_ - last_hurt_time_) <= 0.6) {
                 float delta_ms = static_cast<float>((now_ - last_hurt_time_) * 1000.0);
@@ -355,7 +375,7 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
     }
 
     // Every-frame aim polling for zero-lag Crosshair, Block Outline, and Hitbox
-    if (is_enabled("block_outline") || is_enabled("crosshair") || is_enabled("hitbox")) {
+    if (is_enabled("block_outline") || is_enabled("crosshair") || is_enabled("hitbox") || is_enabled("skin_stealer")) {
         aim_kind_ = abi::AimKind::None;
         has_aim_block_ = false;
         aim_entity_id_ = 0;
@@ -1035,6 +1055,51 @@ std::string PerlexPlugin::key_name_from_raw(int key) {
     }
 }
 
+perlin::Key PerlexPlugin::key_from_name(std::string_view name) {
+    if (name.empty() || name == "NONE" || name == "none")
+        return perlin::Key::None;
+    if (name.size() == 1) {
+        char c = static_cast<char>(std::toupper(static_cast<unsigned char>(name[0])));
+        if (c >= 'A' && c <= 'Z')
+            return static_cast<perlin::Key>(c);
+        if (c >= '0' && c <= '9')
+            return static_cast<perlin::Key>(c);
+    }
+    if ((name[0] == 'F' || name[0] == 'f') && name.size() >= 2 && name.size() <= 3) {
+        int n = 0;
+        for (size_t i = 1; i < name.size(); ++i) {
+            if (name[i] < '0' || name[i] > '9') { n = 0; break; }
+            n = n * 10 + (name[i] - '0');
+        }
+        if (n >= 1 && n <= 12)
+            return static_cast<perlin::Key>(static_cast<int>(perlin::Key::F1) + (n - 1));
+    }
+    if (name == "SPACE") return perlin::Key::Space;
+    if (name == "TAB") return perlin::Key::Tab;
+    return perlin::Key::None;
+}
+
+void PerlexPlugin::sync_module_keybind(size_t idx) {
+    if (!ctx_ || idx >= modules_.size())
+        return;
+    const auto& m = modules_[idx];
+    const perlin::Key k = key_from_name(m.bind_key);
+    if (k == perlin::Key::None)
+        return;
+    ctx_->bind("perlex.mod." + std::string(m.id), std::string(m.name), k, [this, idx](bool down) {
+        if (menu_open_ || current_screen_ != abi::Screen::None || idx >= modules_.size())
+            return;
+        auto& mod = modules_[idx];
+        if (mod.hold_mode) {
+            mod.enabled = down;
+        } else if (down) {
+            mod.enabled = !mod.enabled;
+            save_config();
+            push_toast(std::string(mod.name) + (mod.enabled ? " enabled" : " disabled"));
+        }
+    });
+}
+
 void PerlexPlugin::onTextInput(const abi::EventText& e) {
     if (!menu_open_ || menu_closing_ || capturing_module_ >= 0 || capturing_menu_bind_)
         return;
@@ -1122,13 +1187,38 @@ perlin::Flow PerlexPlugin::onKeyRaw(const abi::EventKeyRaw& e) {
                 else if (e.key == 'D' || e.key == 'd') key_d_ = false;
             }
             std::string kn = key_name_from_raw(e.key);
-            for (auto& m : modules_) {
-                if (m.bind_key != "NONE" && m.bind_key == kn) {
-                    if (m.hold_mode)
-                        m.enabled = e.down;
-                    else if (e.down)
-                        m.enabled = !m.enabled;
+            if (current_screen_ == abi::Screen::None) {
+                auto eq_ci = [](std::string_view a, std::string_view b) {
+                    if (a.size() != b.size()) return false;
+                    for (size_t i = 0; i < a.size(); ++i)
+                        if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i])))
+                            return false;
+                    return true;
+                };
+                if (e.down && is_enabled("skin_stealer")) {
+                    std::string sk = setting_text("skin_stealer", "Steal Key", "M");
+                    if (!sk.empty() && eq_ci(sk, kn)) {
+                        steal_skin("", aim_entity_id_);
+                        return perlin::Flow::cancel;
+                    }
                 }
+                bool toggled_any = false;
+                for (auto& m : modules_) {
+                    if (!m.bind_key.empty() && !eq_ci(m.bind_key, "NONE") && eq_ci(m.bind_key, kn)) {
+                        if (m.hold_mode) {
+                            if (m.enabled != e.down) {
+                                m.enabled = e.down;
+                                toggled_any = true;
+                            }
+                        } else if (e.down) {
+                            m.enabled = !m.enabled;
+                            toggled_any = true;
+                            push_toast(std::string(m.name) + (m.enabled ? " enabled" : " disabled"));
+                        }
+                    }
+                }
+                if (toggled_any)
+                    save_config();
             }
         }
         return perlin::Flow::pass;
@@ -1145,11 +1235,25 @@ perlin::Flow PerlexPlugin::onKeyRaw(const abi::EventKeyRaw& e) {
         save_config();
         return perlin::Flow::cancel;
     }
+    if (capturing_steal_key_) {
+        if (auto* ss = find_module_mut("skin_stealer")) {
+            for (auto& s : ss->settings) {
+                if (s.name == "Steal Key") {
+                    s.sval = is_esc ? "NONE" : key_name_from_raw(e.key);
+                    break;
+                }
+            }
+        }
+        capturing_steal_key_ = false;
+        save_config();
+        return perlin::Flow::cancel;
+    }
     if (capturing_module_ >= 0 && capturing_module_ < static_cast<int>(modules_.size())) {
         if (is_esc) {
             modules_[capturing_module_].bind_key = "NONE";
         } else {
             modules_[capturing_module_].bind_key = key_name_from_raw(e.key);
+            sync_module_keybind(static_cast<size_t>(capturing_module_));
         }
         capturing_module_ = -1;
         save_config();
@@ -1558,6 +1662,19 @@ bool PerlexPlugin::allow_cps_click(bool is_left) {
 }
 
 perlin::Flow PerlexPlugin::onMouseButton(const abi::EventMouseButton& e) {
+    if (menu_open_ && capturing_steal_key_ && e.down && e.button == 2) {
+        if (auto* ss = find_module_mut("skin_stealer")) {
+            for (auto& s : ss->settings) {
+                if (s.name == "Steal Key") {
+                    s.sval = "MB3";
+                    break;
+                }
+            }
+        }
+        capturing_steal_key_ = false;
+        save_config();
+        return perlin::Flow::cancel;
+    }
     if (!menu_open_) {
         if (e.down && is_enabled("cps_limiter") && (e.button == 0 || e.button == 1)) {
             if (!allow_cps_click(e.button == 0))
@@ -1567,6 +1684,14 @@ perlin::Flow PerlexPlugin::onMouseButton(const abi::EventMouseButton& e) {
             lmb_down_ = e.down;
         else if (e.button == 1)
             rmb_down_ = e.down;
+        else if (e.button == 2 && e.down && current_screen_ == abi::Screen::None &&
+                 is_enabled("skin_stealer") && aim_entity_id_ != 0) {
+            std::string sk = setting_text("skin_stealer", "Steal Key", "M");
+            if (contains_ci(sk, "MB3") || contains_ci(sk, "MIDDLE") || contains_ci(sk, "MOUSE3")) {
+                steal_skin("", aim_entity_id_);
+                return perlin::Flow::cancel;
+            }
+        }
         if (e.down && e.button == 0)
             lmb_clicks_.push_back(now_);
         else if (e.down && e.button == 1)
