@@ -1402,9 +1402,9 @@ void PerlexPlugin::render_modules_gfx(float gw, float gh) {
 void PerlexPlugin::render_theme_tab(float x, float y, float w, float h) {
     (void)h;
     const int mf = active_menu_font_id();
-    const char* subtabs[2] = {"Theme & Colors", "Menu & Edit HUD"};
+    const char* subtabs[3] = {"Theme & Colors", "Menu & Edit HUD", "Notifications"};
     float sx = x;
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < 3; ++i) {
         float sw = gfx_text_width(subtabs[i], 7.5f, mf) + 14.0f;
         bool act = (theme_subtab_ == i);
         Rect sr{sx, y, sw, 14.0f};
@@ -1540,7 +1540,7 @@ void PerlexPlugin::render_theme_tab(float x, float y, float w, float h) {
             render_slider_knob(sr.x, sr.y, sr.w, sr.h, f, pal::bg_input, pal::accent, pal::text_primary);
             gfx_text(sx0 + col_w, sy0 + 2.0f, std::format("{:.2f}", slds[i].val), 7.0f, pal::text_primary, ui::Align::Right, mf);
         }
-    } else {
+    } else if (theme_subtab_ == 1) {
         // Subtab 1: Sculpt Compact Context Menu, Font & Rail Behavior Customization
         gfx_text(x, cy, "SCULPT COMPACT CONTEXT MENU & RAIL", 7.0f, pal::text_faint, ui::Align::Left, mf);
         cy += 11.0f;
@@ -1719,6 +1719,85 @@ void PerlexPlugin::render_theme_tab(float x, float y, float w, float h) {
                      rr ? "LIVE PREVIEW (Rail: Right)" : "LIVE PREVIEW (Rail: Left)",
                      6.0f, pal::text_faint, ui::Align::Right, mf);
             gfx_unclip(last_gw_, last_gh_);
+        }
+    } else {
+        // Subtab 2: Notification Appearance & Animation Styles
+        gfx_text(x, cy, "ANIMATION STYLE", 7.0f, pal::text_faint, ui::Align::Left, mf);
+        cy += 11.0f;
+        const char* nstyles[3] = {"Elastic Pill", "Slide Right", "Fade Pop"};
+        float nsx = x;
+        for (int i = 0; i < 3; ++i) {
+            float nsw = gfx_text_width(nstyles[i], 7.2f, mf) + 18.0f;
+            bool act = (theme_cfg_.behavior.notif_style == i);
+            Rect nsr{nsx, cy, nsw, 16.0f};
+            hit_regions_.push_back({HitKind::NotifStyleSelect, i, 0, nsr});
+            render_themed_box(nsr.x, nsr.y, nsr.w, nsr.h, 3.5f, 1.0f,
+                              act ? pal::accent : pal::border_subtle,
+                              act ? theme_cfg_.palette.toggle_on : pal::bg_card, act);
+            gfx_text(nsr.x + nsr.w * 0.5f, nsr.y + 4.0f, nstyles[i], 7.2f, pal::text_primary, ui::Align::Center, mf);
+            nsx += nsw + 5.0f;
+        }
+        cy += 24.0f;
+
+        gfx_text(x, cy, "DURATION & ELEMENTS", 7.0f, pal::text_faint, ui::Align::Left, mf);
+        cy += 11.0f;
+        gfx_text(x, cy + 3.0f, "Duration", 7.2f, pal::text_muted, ui::Align::Left, mf);
+        Rect d_minus{x + 54.0f, cy, 16.0f, 15.0f};
+        Rect d_plus{d_minus.x + 52.0f, cy, 16.0f, 15.0f};
+        hit_regions_.push_back({HitKind::NotifDurStep, -1, 0, d_minus});
+        hit_regions_.push_back({HitKind::NotifDurStep, 1, 0, d_plus});
+        gfx_rounded_box(d_minus.x, d_minus.y, d_minus.w, d_minus.h, 3.5f, 1.0f, pal::border_subtle, pal::bg_card);
+        gfx_text(d_minus.x + 8.0f, d_minus.y + 3.5f, "-", 7.2f, pal::text_primary, ui::Align::Center, mf);
+        gfx_text((d_minus.x + 16.0f + d_plus.x) * 0.5f, cy + 3.5f,
+                 std::format("{:.1f}s", theme_cfg_.behavior.notif_duration), 7.2f, pal::text_primary, ui::Align::Center, mf);
+        gfx_rounded_box(d_plus.x, d_plus.y, d_plus.w, d_plus.h, 3.5f, 1.0f, pal::border_subtle, pal::bg_card);
+        gfx_text(d_plus.x + 8.0f, d_plus.y + 3.5f, "+", 7.2f, pal::text_primary, ui::Align::Center, mf);
+
+        const struct { const char* lbl; bool on; } ntogs[2] = {
+            {"Progress Bar", theme_cfg_.behavior.notif_show_bar},
+            {"Accent Pip", theme_cfg_.behavior.notif_show_pip},
+        };
+        float ntx = d_plus.x + d_plus.w + 10.0f;
+        for (int i = 0; i < 2; ++i) {
+            float ntw = gfx_text_width(ntogs[i].lbl, 7.2f, mf) + 16.0f;
+            Rect ntr{ntx, cy, ntw, 15.0f};
+            hit_regions_.push_back({HitKind::NotifToggle, i, 0, ntr});
+            gfx_rounded_box(ntr.x, ntr.y, ntr.w, ntr.h, 3.5f, 1.0f,
+                            ntogs[i].on ? pal::accent : pal::border_subtle,
+                            ntogs[i].on ? theme_cfg_.palette.toggle_on : pal::bg_card);
+            gfx_text(ntr.x + ntr.w * 0.5f, ntr.y + 3.5f, ntogs[i].lbl, 7.2f, pal::text_primary, ui::Align::Center, mf);
+            ntx += ntw + 5.0f;
+        }
+        cy += 24.0f;
+
+        Rect test_r{x, cy, 108.0f, 16.0f};
+        hit_regions_.push_back({HitKind::NotifTest, 0, 0, test_r});
+        gfx_rounded_box(test_r.x, test_r.y, test_r.w, test_r.h, 3.5f, 1.0f, pal::accent,
+                        test_r.contains(last_mx_, last_my_) ? pal::bg_card_hover : theme_cfg_.palette.toggle_on);
+        gfx_text(test_r.x + test_r.w * 0.5f, test_r.y + 4.0f, "Test Notification", 7.2f, pal::text_primary, ui::Align::Center, mf);
+        cy += 24.0f;
+
+        // Live inline toast preview
+        const float pbox_h = std::max(44.0f, (y + h) - cy - 2.0f);
+        if (pbox_h >= 40.0f) {
+            gfx_rounded_box(x, cy, w, pbox_h, 5.0f, 1.0f, pal::border_subtle, pal::bg_input);
+            const float tw = 152.0f, th = 22.0f;
+            const float tx = x + w - tw - 12.0f;
+            const float ty = cy + (pbox_h - th) * 0.5f;
+            gfx_rect(tx, ty, tw, th, pal::bg_sidebar.with_alpha(235));
+            gfx_rect_border(tx, ty, tw, th, 1.0f, pal::accent);
+            if (theme_cfg_.behavior.notif_show_pip)
+                gfx_rect(tx + 1.0f, ty + 3.0f, 2.0f, th - 6.0f, pal::accent);
+            if (theme_cfg_.behavior.notif_show_bar) {
+                const float frac = 1.0f - std::fmod(static_cast<float>(now_), theme_cfg_.behavior.notif_duration) /
+                                              std::max(0.5f, theme_cfg_.behavior.notif_duration);
+                gfx_rect(tx + 2.0f, ty + th - 2.5f, std::max(0.0f, (tw - 4.0f) * frac), 1.5f, pal::accent);
+            }
+            const float tx_off = theme_cfg_.behavior.notif_show_pip ? 9.0f : 6.0f;
+            gfx_text(tx + tx_off, ty + 6.5f, "Skin copied: Steve", 7.5f, pal::text_primary, ui::Align::Left, mf);
+            gfx_text(x + 8.0f, cy + pbox_h * 0.5f - 3.5f,
+                     std::format("PREVIEW ({})", nstyles[std::clamp(theme_cfg_.behavior.notif_style, 0, 2)]),
+                     6.5f, pal::text_faint, ui::Align::Left, mf);
         }
     }
 }
@@ -2271,6 +2350,22 @@ void PerlexPlugin::handle_click(float mx, float my) {
             case HitKind::ResizeModeToggle:
                 theme_cfg_.behavior.resize_corners = !theme_cfg_.behavior.resize_corners;
                 save_config();
+                return;
+            case HitKind::NotifStyleSelect:
+                theme_cfg_.behavior.notif_style = std::clamp(hr.index, 0, 2);
+                save_config();
+                return;
+            case HitKind::NotifToggle:
+                if (hr.index == 0) theme_cfg_.behavior.notif_show_bar = !theme_cfg_.behavior.notif_show_bar;
+                else if (hr.index == 1) theme_cfg_.behavior.notif_show_pip = !theme_cfg_.behavior.notif_show_pip;
+                save_config();
+                return;
+            case HitKind::NotifDurStep:
+                theme_cfg_.behavior.notif_duration = std::clamp(theme_cfg_.behavior.notif_duration + hr.index * 0.5f, 1.5f, 6.0f);
+                save_config();
+                return;
+            case HitKind::NotifTest:
+                push_toast("Test notification");
                 return;
             case HitKind::ImportFontOpen:
                 scan_custom_assets();

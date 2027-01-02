@@ -34,6 +34,7 @@ public:
     void onLook(const abi::EventLook& e) ;
     perlin::Flow onChatReceived(const abi::EventChat& e) ;
     void onKey(const abi::EventKey& e) ;
+    perlin::Flow onActionPressed(const abi::EventActionPressed& e) ;
     static std::string key_name_from_raw(int key) ;
     static perlin::Key key_from_name(std::string_view name);
     void sync_module_keybind(size_t idx);
@@ -281,6 +282,8 @@ private:
     bool snowfall_native_ = false;
     bool was_cam_ctl_ = false;
     bool was_input_override_ = false;
+    bool was_move_override_ = false;
+    bool phys_w_ = false, phys_a_ = false, phys_s_ = false, phys_d_ = false;
     bool sens_override_applied_ = false;
     std::string saved_mouse_sens_;
     bool gui_scale_applied_ = false;

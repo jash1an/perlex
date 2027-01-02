@@ -173,7 +173,7 @@ std::string ThemeConfig::to_json() const {
         "  \"layout\": \"{}\",\n"
         "  \"background\": {{ \"mode\": \"{}\", \"grid\": {}, \"vignette\": {}, \"scanlines\": {}, \"particles\": {}, \"animated\": {} }},\n"
         "  \"widgets\": {{ \"style\": \"{}\", \"scale\": {:.2f} }},\n"
-        "  \"behavior\": {{ \"guiKey\": \"{}\", \"animSpeed\": {:.1f}, \"sounds\": {}, \"compact\": {}, \"clickThrough\": {}, \"escToCards\": {}, \"railRight\": {}, \"resizeCorners\": {} }},\n"
+        "  \"behavior\": {{ \"guiKey\": \"{}\", \"animSpeed\": {:.1f}, \"sounds\": {}, \"compact\": {}, \"clickThrough\": {}, \"escToCards\": {}, \"railRight\": {}, \"resizeCorners\": {}, \"notifStyle\": {}, \"notifDuration\": {:.2f}, \"notifShowBar\": {}, \"notifShowPip\": {} }},\n"
         "  \"assets\": {{ \"iconPack\": \"{}\", \"backgroundImage\": \"{}\", \"logoImage\": \"{}\", \"customFont\": \"{}\" }}\n"
         "}}\n",
         json_escape(name),
@@ -197,6 +197,8 @@ std::string ThemeConfig::to_json() const {
         behavior.compact ? "true" : "false", behavior.click_through ? "true" : "false",
         behavior.esc_to_cards ? "true" : "false", behavior.rail_right ? "true" : "false",
         behavior.resize_corners ? "true" : "false",
+        behavior.notif_style, behavior.notif_duration,
+        behavior.notif_show_bar ? "true" : "false", behavior.notif_show_pip ? "true" : "false",
         json_escape(assets.icon_pack), json_escape(assets.background_image),
         json_escape(assets.logo_image), json_escape(assets.custom_font));
 }
@@ -289,6 +291,10 @@ bool ThemeConfig::from_json(std::string_view j) {
     if (auto b = extract_json_bool(j, "escToCards")) behavior.esc_to_cards = *b;
     if (auto b = extract_json_bool(j, "railRight")) behavior.rail_right = *b;
     if (auto b = extract_json_bool(j, "resizeCorners")) behavior.resize_corners = *b;
+    if (auto v = extract_json_num(j, "notifStyle")) behavior.notif_style = std::clamp(static_cast<int>(*v), 0, 2);
+    if (auto v = extract_json_num(j, "notifDuration")) behavior.notif_duration = std::clamp(*v, 1.5f, 6.0f);
+    if (auto b = extract_json_bool(j, "notifShowBar")) behavior.notif_show_bar = *b;
+    if (auto b = extract_json_bool(j, "notifShowPip")) behavior.notif_show_pip = *b;
     if (auto s = extract_json_str(j, "iconPack")) assets.icon_pack = *s;
     if (auto s = extract_json_str(j, "backgroundImage")) assets.background_image = *s;
     if (auto s = extract_json_str(j, "logoImage")) assets.logo_image = *s;

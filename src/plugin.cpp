@@ -299,16 +299,25 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         };
         const bool nw = poll_down(kKeyFwd, key_w_);
         const bool ns = poll_down(kKeyBack, key_s_);
-        if (nw && !key_w_) last_vert_fwd_ = true;
-        if (ns && !key_s_) last_vert_fwd_ = false;
-        key_w_ = nw;
-        key_s_ = ns;
         const bool na = poll_down(kKeyLeft, key_a_);
         const bool nd = poll_down(kKeyRight, key_d_);
-        if (na && !key_a_) last_horiz_right_ = false;
-        if (nd && !key_d_) last_horiz_right_ = true;
-        key_a_ = na;
-        key_d_ = nd;
+        // When move_input_set() is active, Perlin's input_down() returns the overridden
+        // MoveCommand axes instead of physical key state. Only sync phys_* from input_down()
+        // when no move override is active; otherwise onActionPressed owns phys_* and last_*.
+        if (!was_move_override_) {
+            if (nw && !phys_w_) last_vert_fwd_ = true;
+            if (ns && !phys_s_) last_vert_fwd_ = false;
+            if (na && !phys_a_) last_horiz_right_ = false;
+            if (nd && !phys_d_) last_horiz_right_ = true;
+            phys_w_ = nw;
+            phys_s_ = ns;
+            phys_a_ = na;
+            phys_d_ = nd;
+        }
+        key_w_ = phys_w_;
+        key_s_ = phys_s_;
+        key_a_ = phys_a_;
+        key_d_ = phys_d_;
         bool nj = poll_down(kKeyJump, key_space_);
         if (nj && !key_space_) {
             if (en_session_stats)
@@ -325,6 +334,7 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
         key_space_ = nj;
     } else if (menu_open_ || current_screen_ != abi::Screen::None) {
         key_w_ = key_a_ = key_s_ = key_d_ = key_space_ = false;
+        phys_w_ = phys_a_ = phys_s_ = phys_d_ = false;
     }
 
     // Composited InputOverride every frame (AutoSprint, Toggle Sprint/Sneak, Null Movement)
@@ -343,25 +353,24 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
             io.sneak = true;
             send_io = true;
         }
-        static bool was_move_override = false;
-        const bool null_h = en_null_move && setting_bool("null_movement", "Horizontal Nulling", true) && key_a_ && key_d_;
-        const bool null_v = en_null_move && setting_bool("null_movement", "Vertical Nulling", false) && key_w_ && key_s_;
+        const bool null_h = en_null_move && setting_bool("null_movement", "Horizontal Nulling", true) && phys_a_ && phys_d_;
+        const bool null_v = en_null_move && setting_bool("null_movement", "Vertical Nulling", false) && phys_w_ && phys_s_;
         if (null_h || null_v) {
             abi::MoveInput mi{};
             if (auto cur = perlin::api::move_input_get())
                 mi = cur->input;
             mi.active = true;
-            if (null_h)
-                mi.strafe = last_horiz_right_ ? 1.0f : -1.0f;
-            if (null_v)
-                mi.forward = last_vert_fwd_ ? 1.0f : -1.0f;
-            (void)perlin::api::move_input_set(mi, 3);
-            was_move_override = true;
-        } else if (was_move_override) {
+            mi.strafe = null_h ? (last_horiz_right_ ? 1.0f : -1.0f)
+                               : ((phys_d_ ? 1.0f : 0.0f) - (phys_a_ ? 1.0f : 0.0f));
+            mi.forward = null_v ? (last_vert_fwd_ ? 1.0f : -1.0f)
+                                : ((phys_w_ ? 1.0f : 0.0f) - (phys_s_ ? 1.0f : 0.0f));
+            (void)perlin::api::move_input_set(mi, 6);
+            was_move_override_ = true;
+        } else if (was_move_override_) {
             abi::MoveInput clear_mi{};
             clear_mi.active = false;
             (void)perlin::api::move_input_set(clear_mi, 0);
-            was_move_override = false;
+            was_move_override_ = false;
         }
         if (send_io) {
             io.ticks = 3;
@@ -373,14 +382,19 @@ void PerlexPlugin::onFrame(const abi::EventFrame& frame) {
             (void)perlin::api::input_override(clear_io);
             was_input_override_ = false;
         }
-    } else if (was_input_override_) {
-        abi::InputOverrideState clear_io{};
-        clear_io.ticks = 0;
-        (void)perlin::api::input_override(clear_io);
-        was_input_override_ = false;
-        abi::MoveInput clear_mi{};
-        clear_mi.active = false;
-        (void)perlin::api::move_input_set(clear_mi, 0);
+    } else if (was_input_override_ || was_move_override_) {
+        if (was_input_override_) {
+            abi::InputOverrideState clear_io{};
+            clear_io.ticks = 0;
+            (void)perlin::api::input_override(clear_io);
+            was_input_override_ = false;
+        }
+        if (was_move_override_) {
+            abi::MoveInput clear_mi{};
+            clear_mi.active = false;
+            (void)perlin::api::move_input_set(clear_mi, 0);
+            was_move_override_ = false;
+        }
     }
 
     // Keystrokes highlight animation smoothing
@@ -1021,6 +1035,29 @@ perlin::Flow PerlexPlugin::onChatReceived(const abi::EventChat& e) {
                 return perlin::Flow::cancel;
             }
         }
+    }
+    return perlin::Flow::pass;
+}
+
+perlin::Flow PerlexPlugin::onActionPressed(const abi::EventActionPressed& e) {
+    if (e.inScreen)
+        return perlin::Flow::pass;
+    if (e.action == "key.forward") {
+        if (e.down && !phys_w_) last_vert_fwd_ = true;
+        phys_w_ = e.down;
+        key_w_ = e.down;
+    } else if (e.action == "key.back") {
+        if (e.down && !phys_s_) last_vert_fwd_ = false;
+        phys_s_ = e.down;
+        key_s_ = e.down;
+    } else if (e.action == "key.left") {
+        if (e.down && !phys_a_) last_horiz_right_ = false;
+        phys_a_ = e.down;
+        key_a_ = e.down;
+    } else if (e.action == "key.right") {
+        if (e.down && !phys_d_) last_horiz_right_ = true;
+        phys_d_ = e.down;
+        key_d_ = e.down;
     }
     return perlin::Flow::pass;
 }

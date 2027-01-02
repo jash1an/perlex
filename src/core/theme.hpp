@@ -142,6 +142,10 @@ struct ThemeBehavior {
     bool esc_to_cards = false;
     bool rail_right = false;
     bool resize_corners = true;
+    int notif_style = 0;        // 0 = Elastic Pill, 1 = Slide Right, 2 = Fade Pop
+    float notif_duration = 3.0f;
+    bool notif_show_bar = true;
+    bool notif_show_pip = true;
 };
 
 struct ThemeAssets {

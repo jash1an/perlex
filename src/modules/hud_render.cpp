@@ -1382,7 +1382,8 @@ void PerlexPlugin::draw_pack_display_hud(ui::Canvas& g) {
         max_w = std::max(max_w, rw + pad * 2.0f + 4.0f * sc);
     }
     float h = static_cast<float>(rows.size()) * 11.0f * sc + pad;
-    draw_hud_box(g, "pack_display", m->hud.x, m->hud.y, max_w, h, true);
+    draw_hud_box(g, "pack_display", m->hud.x, m->hud.y, max_w, h,
+                 setting_bool("pack_display", "Accent Line", true));
     Rgba tc = resolve_hud_color("pack_display", "Text Color", "Text Chroma", pal::text_primary);
     bool sh = setting_bool("pack_display", "Shadow", true);
     for (size_t i = 0; i < rows.size(); ++i)
@@ -1740,14 +1741,15 @@ void PerlexPlugin::draw_spawn_sphere_hud(ui::Canvas& g) {
 
 void PerlexPlugin::draw_notifications_hud(ui::Canvas& g) {
     if (!in_game_hud_allowed() || toasts_.empty()) return;
-    constexpr float dur = 3.0f;
+    const float dur = std::clamp(theme_cfg_.behavior.notif_duration, 1.5f, 6.0f);
+    const int style = std::clamp(theme_cfg_.behavior.notif_style, 0, 2);
+    const bool show_bar = theme_cfg_.behavior.notif_show_bar;
+    const bool show_pip = theme_cfg_.behavior.notif_show_pip;
     constexpr float enter_t = 0.36f;
     constexpr float exit_t = 0.28f;
     while (!toasts_.empty() && now_ - toasts_.front().time > dur)
         toasts_.pop_front();
 
-    // Uncommon elastic spring-unfold: pops upward with overshoot while expanding from a compact pill,
-    // and exits with a quick anticipation kick before tucking down and collapsing horizontally.
     auto ease_out_back = [](float t, float overshoot) {
         const float u = t - 1.0f;
         return 1.0f + (overshoot + 1.0f) * u * u * u + overshoot * u * u;
@@ -1764,24 +1766,49 @@ void PerlexPlugin::draw_notifications_hud(ui::Canvas& g) {
         float alpha_p = 1.0f;
         float width_p = 1.0f;
         float lift_y = 0.0f;
+        float slide_x = 0.0f;
         float stack_p = 1.0f;
 
         if (age < enter_t) {
             const float t = std::clamp(age / enter_t, 0.0f, 1.0f);
-            // Damped elastic spring for vertical pop
-            const float spring = 1.0f - std::exp(-7.5f * t) * std::cos(t * 9.8f);
-            lift_y = (1.0f - spring) * 26.0f;
-            // Pill-to-bar horizontal unfold with slight bouncy overshoot
-            width_p = std::max(0.16f, ease_out_back(t, 1.35f));
-            alpha_p = std::clamp(t / 0.38f, 0.0f, 1.0f);
-            stack_p = std::clamp(spring, 0.0f, 1.15f);
+            if (style == 0) {
+                // Elastic Pill: spring pop upward + pill-to-bar unfold with overshoot
+                const float spring = 1.0f - std::exp(-7.5f * t) * std::cos(t * 9.8f);
+                lift_y = (1.0f - spring) * 26.0f;
+                width_p = std::max(0.16f, ease_out_back(t, 1.35f));
+                alpha_p = std::clamp(t / 0.38f, 0.0f, 1.0f);
+                stack_p = std::clamp(spring, 0.0f, 1.15f);
+            } else if (style == 1) {
+                // Slide Right: crisp horizontal slide from right edge with soft overshoot
+                const float s = ease_out_back(t, 1.1f);
+                slide_x = (1.0f - s) * 165.0f;
+                alpha_p = std::clamp(t / 0.30f, 0.0f, 1.0f);
+                stack_p = std::clamp(s, 0.0f, 1.1f);
+            } else {
+                // Fade Pop: gentle lift + quick fade in
+                const float s = 1.0f - (1.0f - t) * (1.0f - t) * (1.0f - t);
+                lift_y = (1.0f - s) * 12.0f;
+                alpha_p = s;
+                stack_p = s;
+            }
         } else if (rem < exit_t) {
             const float t = std::clamp(1.0f - (rem / exit_t), 0.0f, 1.0f);
-            const float tuck = ease_in_back(t, 1.8f);
-            lift_y = tuck * 20.0f;
-            width_p = std::max(0.10f, 1.0f - tuck * 0.88f);
-            alpha_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
-            stack_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
+            if (style == 0) {
+                const float tuck = ease_in_back(t, 1.8f);
+                lift_y = tuck * 20.0f;
+                width_p = std::max(0.10f, 1.0f - tuck * 0.88f);
+                alpha_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
+                stack_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
+            } else if (style == 1) {
+                const float s = ease_in_back(t, 1.2f);
+                slide_x = s * 175.0f;
+                alpha_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
+                stack_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
+            } else {
+                lift_y = t * t * 10.0f;
+                alpha_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
+                stack_p = std::clamp(1.0f - t * t, 0.0f, 1.0f);
+            }
         }
 
         const uint8_t bg_a = static_cast<uint8_t>(std::clamp(alpha_p * 235.0f, 0.0f, 235.0f));
@@ -1791,27 +1818,27 @@ void PerlexPlugin::draw_notifications_hud(ui::Canvas& g) {
         const float full_w = std::max(132.0f, ui::text_width(it->msg, 0.75f) + 22.0f);
         const float w = full_w * width_p;
         const float h = 22.0f;
-        // Expand symmetrically around the toast's right-anchored center
         const float anchor_cx = static_cast<float>(g.width()) - full_w * 0.5f - 12.0f;
-        const float x = anchor_cx - w * 0.5f;
+        const float x = anchor_cx - w * 0.5f + slide_x;
         const float y = stack_y + lift_y;
 
         g.rect(x, y, w, h, pal::bg_sidebar.with_alpha(bg_a));
         g.border(x, y, w, h, pal::accent.with_alpha(bd_a), 1.0f);
 
-        // Left vertical accent pip
-        g.rect(x + 1.0f, y + 3.0f, 2.0f, h - 6.0f, pal::accent.with_alpha(bd_a));
+        if (show_pip)
+            g.rect(x + 1.0f, y + 3.0f, 2.0f, h - 6.0f, pal::accent.with_alpha(bd_a));
 
-        // Bottom progress bar draining over toast lifetime
-        const float frac = std::clamp(rem / dur, 0.0f, 1.0f);
-        const float bar_w = std::max(0.0f, (w - 4.0f) * frac);
-        g.rect(x + 2.0f, y + h - 2.5f, bar_w, 1.5f, pal::accent.with_alpha(bd_a));
+        if (show_bar) {
+            const float frac = std::clamp(rem / dur, 0.0f, 1.0f);
+            const float bar_w = std::max(0.0f, (w - 4.0f) * frac);
+            g.rect(x + 2.0f, y + h - 2.5f, bar_w, 1.5f, pal::accent.with_alpha(bd_a));
+        }
 
-        // Show text cleanly once the pill has unfolded enough to hold it
         if (width_p > 0.55f) {
             const float text_vis = std::clamp((width_p - 0.55f) / 0.35f, 0.0f, 1.0f);
             const uint8_t ta = static_cast<uint8_t>(tx_a * text_vis);
-            g.text(x + 9.0f, y + 6.5f, it->msg, {.color = pal::text_primary.with_alpha(ta), .scale = 0.75f, .shadow = true});
+            const float tx_off = show_pip ? 9.0f : 6.0f;
+            g.text(x + tx_off, y + 6.5f, it->msg, {.color = pal::text_primary.with_alpha(ta), .scale = 0.75f, .shadow = true});
         }
 
         stack_y -= 27.0f * (0.25f + 0.75f * stack_p);

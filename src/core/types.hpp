@@ -197,7 +197,8 @@ enum class HitKind : uint8_t {
     UpdateNow, UpdateLater,
     CrosshairPixel, CrosshairSymX, CrosshairSymY, CrosshairErase, CrosshairClear,
     GlintPixel, GlintSymX, GlintSymY, GlintErase, GlintClear,
-    SkinStealKeyCapture
+    SkinStealKeyCapture,
+    NotifStyleSelect, NotifToggle, NotifDurStep, NotifTest
 };
 struct HitRegion {
     HitKind kind;
